@@ -36,13 +36,13 @@ function makeKV() {
   check(typeof mod.onRequestPost === 'function' && typeof mod.onRequestGet === 'function',
     'exports onRequestPost and onRequestGet');
 
-  const BASE = 'https://starscope-adb.pages.dev/api/errors';
+  const BASE = 'https://starscope.top/api/errors';
   const pending = [];
   const ctx = { waitUntil: (p) => pending.push(p) };
 
   const req = (body, headers = {}) => new Request(BASE, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin: 'https://starscope-adb.pages.dev', ...headers },
+    headers: { 'content-type': 'application/json', origin: 'https://starscope.top', ...headers },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
   const run = async (body, headers) => mod.onRequestPost({ request: req(body, headers), env: envOf(), ctx });

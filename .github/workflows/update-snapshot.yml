@@ -130,9 +130,8 @@ jobs:
         if: steps.deploy_kv.outcome == 'success' || steps.deploy_plain.outcome == 'success'
         env:
           SITE_URL: ${{ vars.SITE_URL }}
-          # Probe the stable Pages hostname: the custom domain may still be
-          # propagating when CI runs right after a domain change.
-          PROBE_URL: https://starscope-adb.pages.dev
+          # Probe the public origin. Keep in sync with the canonical domain.
+          PROBE_URL: https://starscope.top
         run: |
           set -euo pipefail
           BASE="${PROBE_URL:-$SITE_URL}"
