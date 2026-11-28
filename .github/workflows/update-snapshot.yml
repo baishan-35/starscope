@@ -53,7 +53,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Public origin for canonical / og:url / sitemap. Set repo
           # Settings > Variables > SITE_URL to your Cloudflare Pages URL or
-          # custom domain, e.g. https://starscope-adb.pages.dev (no trailing slash).
+          # custom domain, e.g. https://starscope.top (no trailing slash).
           SITE_URL: ${{ vars.SITE_URL }}
           CI: "true"
         run: python build_github_explorer.py --force --ci
@@ -130,9 +130,12 @@ jobs:
         if: steps.deploy_kv.outcome == 'success' || steps.deploy_plain.outcome == 'success'
         env:
           SITE_URL: ${{ vars.SITE_URL }}
+          # Probe the stable Pages hostname: the custom domain may still be
+          # propagating when CI runs right after a domain change.
+          PROBE_URL: https://starscope-adb.pages.dev
         run: |
           set -euo pipefail
-          BASE="${SITE_URL:-https://starscope-adb.pages.dev}"
+          BASE="${PROBE_URL:-$SITE_URL}"
           BASE="${BASE%/}"
           CODE=""
           for i in 1 2 3; do
