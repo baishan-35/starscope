@@ -158,13 +158,13 @@ jobs:
         run: |
           set -euo pipefail
           BASE="https://starscope.top"
-          curl -fsS --max-time 20 "$BASE/ads.txt" \
-            | grep -qx 'google.com, pub-7360508186906393, DIRECT, f08c47fec0942fa0'
-          HTML=$(curl -fsS --max-time 20 "$BASE/")
-          printf '%s' "$HTML" | grep -q 'adsbygoogle.js?client=ca-pub-7360508186906393'
-          printf '%s' "$HTML" | grep -q '<script nonce='
-          CSP=$(curl -fsS --max-time 20 -D - -o /dev/null "$BASE/" \
-            | tr -d '\r' | grep -i '^content-security-policy:')
+          curl -fsS --max-time 20 "$BASE/ads.txt" -o "$RUNNER_TEMP/ads.txt"
+          grep -qx 'google.com, pub-7360508186906393, DIRECT, f08c47fec0942fa0' "$RUNNER_TEMP/ads.txt"
+          curl -fsS --max-time 20 "$BASE/" -o "$RUNNER_TEMP/home.html"
+          grep -q 'adsbygoogle.js?client=ca-pub-7360508186906393' "$RUNNER_TEMP/home.html"
+          grep -q '<script nonce=' "$RUNNER_TEMP/home.html"
+          curl -fsS --max-time 20 -D "$RUNNER_TEMP/headers.txt" -o /dev/null "$BASE/"
+          CSP=$(tr -d '\r' < "$RUNNER_TEMP/headers.txt" | grep -i '^content-security-policy:')
           printf '%s' "$CSP" | grep -qi "strict-dynamic"
           printf '%s' "$CSP" | grep -qi "nonce-"
           echo "AdSense snippet, ads.txt and nonce CSP verified"
