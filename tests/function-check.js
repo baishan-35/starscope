@@ -156,6 +156,39 @@ function makeKV() {
   check([...kv.map.keys()].some(k => k.startsWith('err:')), 'ci-probe still exercises KV write');
   check([...kv.map.keys()].every(k => !k.startsWith('cnt:')), 'ci-probe does not inflate daily counters');
 
+  // 15. HTML middleware: per-request nonce + strict-dynamic CSP for AdSense.
+  const mwPath = path.join(__dirname, '..', 'functions', '_middleware.js');
+  const mwSrc = fs.readFileSync(mwPath, 'utf8');
+  const mw = await import('data:text/javascript;base64,' + Buffer.from(mwSrc).toString('base64'));
+  check(typeof mw.onRequest === 'function', 'middleware exports onRequest');
+  const html = '<!doctype html><html><head><script>var a=1;</script>'
+    + '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1"></script>'
+    + '</head><body><p>x</p></body></html>';
+  const ctxFor = (ct, body = html) => ({ next: async () => new Response(body, { headers: { 'content-type': ct } }) });
+  res = await mw.onRequest(ctxFor('text/html; charset=utf-8'));
+  const csp = res.headers.get('content-security-policy') || '';
+  const nonce = (csp.match(/'nonce-([0-9a-f]+)'/) || [])[1] || '';
+  const rendered = await res.text();
+  check(nonce.length >= 32 && /'strict-dynamic'/.test(csp),
+    'middleware sets a strict-dynamic CSP with a random nonce');
+  check(rendered.includes('<script nonce="' + nonce + '">')
+        && rendered.includes('<script nonce="' + nonce + '" async'),
+    'every script tag receives the same nonce');
+  check(/'unsafe-inline'/.test(csp) && /'unsafe-eval'/.test(csp),
+    'CSP keeps the directives Google requires for AdSense');
+  check(/frame-src https:/.test(csp) && /img-src[^;]*https:/.test(csp),
+    'CSP permits ad iframes and creative images');
+  const res2 = await mw.onRequest(ctxFor('text/html'));
+  const rendered2 = await res2.text();
+  const nonce2 = (rendered2.match(/nonce="([0-9a-f]+)"/) || [])[1] || '';
+  check(nonce2 && nonce2 !== nonce, 'middleware emits a fresh nonce per response');
+  const passthrough = await mw.onRequest(ctxFor('application/json', '{"ok":true}'));
+  check(passthrough.headers.get('content-security-policy') === null
+        && (await passthrough.text()) === '{"ok":true}',
+    'non-HTML responses pass through untouched');
+  check(fs.readFileSync(path.join(__dirname, '..', 'site', 'functions', '_middleware.js'), 'utf8') === mwSrc,
+    'built site ships the same middleware');
+
   console.log(failed ? `\nfunction-check: ${failed} FAILED, ${passed} passed` : `\nfunction-check: all ${passed} checks passed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

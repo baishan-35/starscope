@@ -9,8 +9,9 @@ Project layout
     src/favicon.svg           brand mark
     build_github_explorer.py  this file: fetch GitHub data, inject, emit
     site/                     generated standalone tool site (publishable)
-                              incl. catalogue.html (crawlable static index)
-                              and sitemap.xml (when SITE_URL is configured)
+                              incl. catalogue.html (crawlable static index),
+                              privacy.html, ads.txt and sitemap.xml (when
+                              SITE_URL is configured)
     github-explorer.html      generated self-contained single file
     repos_cache.json          local data cache
     tests/                    smoke + contrast checks
@@ -71,6 +72,15 @@ CURL = shutil.which("curl") or r"C:\Windows\System32\curl.exe"
 SEO_TITLE = "Starscope · GitHub 项目雷达"
 SEO_DESC = ("按分类与标签浏览 GitHub 项目，已收录项目按星标与增量从高到低完整列出，"
             "顺着标签发现目录之外的工具。")
+# AdSense publisher: the site-ownership snippet and ads.txt share one id.
+ADSENSE_PUB_ID = "pub-7360508186906393"
+ADSENSE_CLIENT = "ca-" + ADSENSE_PUB_ID
+# Emitted into the deployable site pages (index + catalogue) only. The offline
+# single-file build stays ad-free: it runs without a public origin.
+ADSENSE_SNIPPET = (
+    '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='
+    + ADSENSE_CLIENT + '" crossorigin="anonymous"></script>'
+)
 
 CATS = [
     {"id": "all",        "name": "全部项目 · 总榜",   "q": "stars:>70000 archived:false"},
@@ -417,11 +427,20 @@ def build_trending(index):
         merged = {}
         for path in TRENDING_PATHS:
             url = "https://github.com/trending" + ("/" + path if path else "") + "?since=" + period["id"]
-            for rec in parse_trending_page(curl_get(url, "text/html"), period["id"]):
+            # The HTML Trending pages occasionally rate-limit a burst of
+            # requests (empty response). Retry before treating a page as empty;
+            # the smoke check requires enough merged rows per window.
+            rows = []
+            for attempt in range(3):
+                rows = parse_trending_page(curl_get(url, "text/html"), period["id"])
+                if rows:
+                    break
+                time.sleep(2.0 * (attempt + 1))
+            for rec in rows:
                 old = merged.get(rec["n"])
                 if old is None or rec["gain"] > old["gain"]:
                     merged[rec["n"]] = rec
-            time.sleep(0.2)
+            time.sleep(0.4)
         # Trending can expose "0 stars today"; those rows carry no signal.
         rows = sorted((r for r in merged.values() if r["gain"] > 0),
                       key=lambda r: -r["gain"])
@@ -870,6 +889,7 @@ def main():
 <meta name="description" content="__DESC__">
 <meta name="robots" content="index,follow">
 __CANONICAL__
+__ADSENSE__
 <link rel="stylesheet" href="assets/app.css">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <style>
@@ -915,6 +935,7 @@ __ROWS__
   <div class="foot">
     <p><strong>数据来源与边界：</strong>累计与新星数据来自 GitHub Search API，每类最多收录 200 条（官方单次查询上限 1000 条）；涨势数据来自 GitHub Trending 页面解析。「全部」指本快照已收录的全部项目，不是 GitHub 全量仓库。涨得快不等于质量好。</p>
     <p><strong>非官方、非隶属：</strong>Starscope 是独立第三方工具，与 GitHub, Inc. 无隶属、授权或背书关系。GitHub 是 GitHub, Inc. 的商标。详见主站<a href="index.html#legal">数据来源、边界与声明</a>。</p>
+    <p><strong>隐私政策：</strong>本站使用 Google AdSense 展示广告，广告与 Cookie 的说明见<a href="privacy.html">隐私政策</a>。</p>
   </div>
 </main>
 </body>
@@ -922,6 +943,7 @@ __ROWS__
 """
         return (page.replace("__DESC__", esc(SEO_DESC))
                     .replace("__CANONICAL__", canonical)
+                    .replace("__ADSENSE__", ADSENSE_SNIPPET)
                     .replace("__TIME__", esc(generated))
                     .replace("__TOTAL__", str(len(rows)))
                     .replace("__ROWS__", body_rows)
@@ -967,13 +989,14 @@ __ROWS__
             '    <atom:link href="%s/rss.xml" rel="self" type="application/rss+xml"/>' % xesc(SITE_URL),
         ] + items + ["  </channel>", "</rss>"]) + "\n"
 
-    def fill(style_block, data_block, app_block, icon_block, seo, monitor_block, rss_link=""):
+    def fill(style_block, data_block, app_block, icon_block, seo, monitor_block, rss_link="", adsense_block=""):
         return (tpl.replace("__STYLE_BLOCK__", style_block)
                    .replace("__DATA_BLOCK__", data_block)
                    .replace("__APP_SCRIPT__", app_block)
                    .replace("__FAVICON_BLOCK__", icon_block)
                    .replace("__SEO_BLOCK__", seo)
                    .replace("__MONITOR_BLOCK__", monitor_block)
+                   .replace("__ADSENSE_BLOCK__", adsense_block)
                    .replace("__RSS_LINK__", rss_link)
                    .replace("__TIME__", now))
 
@@ -997,6 +1020,7 @@ __ROWS__
         seo_meta(True),
         site_monitor,
         rss_link,
+        adsense_block=ADSENSE_SNIPPET,
     )
     with open(os.path.join(SITE, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(site_index)
@@ -1041,6 +1065,113 @@ a:focus-visible{outline:2px solid #79c0ff;outline-offset:3px}
 """
     with open(os.path.join(SITE, "404.html"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(not_found)
+
+    # Static privacy policy: AdSense review expects cookie/ad disclosures on a
+    # page that is reachable from the site. Linked from the footer on the
+    # interactive and catalogue pages; bilingual so both UI languages are served.
+    privacy_canonical = ('<link rel="canonical" href="%s/privacy">' % esc(SITE_URL)) if SITE_URL else ""
+    privacy = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隐私政策 · Starscope</title>
+<meta name="description" content="Starscope 隐私政策：本地存储、故障诊断、标签查询、Cloudflare 托管日志与 Google AdSense 广告 Cookie 说明。">
+<meta name="robots" content="index,follow">
+__PRIVACY_CANONICAL__
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<style>
+:root{color-scheme:dark light}
+body{margin:0;background:#0d1117;color:#e6edf3;font:16px/1.8 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:780px;margin:0 auto;padding:32px 20px 56px}
+.topbar{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid #30363d;padding-bottom:16px;margin-bottom:28px}
+.brand{font-weight:700}
+h1{font-size:1.9rem;line-height:1.25;margin:0 0 8px}
+h2{font-size:1.25rem;margin:2rem 0 .6rem}
+h3{font-size:1.05rem;margin:1.4rem 0 .4rem}
+p,li{color:#c9d1d9}
+a{color:#58a6ff}
+.meta{color:#8b949e;font-size:.92rem}
+.code{font-family:ui-monospace,SFMono-Regular,monospace}
+hr{border:0;border-top:1px solid #30363d;margin:2.4rem 0}
+.en{border-top:1px solid #30363d;margin-top:2.4rem;padding-top:.8rem}
+ul{padding-left:1.4rem}
+@media (prefers-color-scheme:light){body{background:#fafafb;color:#111827}p,li{color:#374151}a{color:#2563eb}.topbar,hr,.en{border-color:#e5e7eb}.meta{color:#6b7280}}
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar"><span class="brand">Starscope</span><a href="/">← 返回 Starscope 首页</a></div>
+  <h1>隐私政策</h1>
+  <p class="meta">更新日期：2026 年 12 月 16 日 · 适用网站：<a href="https://starscope.top/">starscope.top</a></p>
+
+  <h2>概述</h2>
+  <p>Starscope（下称“本站”或“我们”）是一个独立的 GitHub 项目发现工具，与 GitHub, Inc. 无隶属、授权或背书关系。本政策说明你访问本站时，我们如何处理与你有关的信息，以及你可以如何控制这些信息。</p>
+
+  <h2>我们收集和使用的信息</h2>
+  <p><strong>本地存储。</strong>本站没有账号体系。主题、界面语言与收藏列表只保存在你浏览器的 localStorage 中，不会发送到本站服务器。</p>
+  <p><strong>故障诊断。</strong>当页面发生脚本异常或数据分块加载失败时，本站会把错误类型、错误消息、页面路径、当前视角与浏览器标识（User-Agent）发送到本站同源的 <span class="code">/api/errors</span>，仅用于排查故障。这些请求不包含 Cookie、访问凭据或账号信息；单文件离线版不启用该上报。</p>
+  <p><strong>标签探索。</strong>标签探索由你的浏览器直接向 GitHub 公开 API 发起匿名请求，本站不接收、不存储这些请求的内容或凭据。GitHub 可能按其自身隐私政策处理这些请求。</p>
+  <p><strong>服务日志。</strong>本站托管在 Cloudflare Pages。Cloudflare 及本站可能记录访问日志（例如 IP 地址、浏览器标识、访问时间、请求网址与来源页），用于安全防护、故障排查和流量统计。</p>
+
+  <h2>广告与第三方 Cookie</h2>
+  <p>本站使用 Google AdSense 展示广告。Google 及其合作伙伴作为第三方广告供应商，可能使用 Cookie 或类似技术，根据你过去访问本站和／或其他网站的情况来展示广告。</p>
+  <ul>
+    <li>了解 Google 如何使用来自使用其服务的网站或应用的信息：<a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">policies.google.com/technologies/partner-sites</a></li>
+    <li>停用个性化广告：<a href="https://www.google.com/settings/ads" target="_blank" rel="noopener">Google 广告设置</a> 或 <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">aboutads.info/choices</a></li>
+    <li>Google 隐私权政策：<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a></li>
+  </ul>
+  <p>你可以通过浏览器设置管理或删除 Cookie，并在支持的浏览器中使用“拒绝跟踪”偏好。部分广告供应商还可能使用其他第三方 Cookie；停用 Cookie 后，你仍可能看到非个性化广告。</p>
+
+  <h2>第三方链接</h2>
+  <p>本站列出的项目会链接到 GitHub 及其他外部网站。这些网站的信息处理规则由其各自的隐私政策规定，本站无法控制。</p>
+
+  <h2>未成年人</h2>
+  <p>本站是面向开发者的开源项目发现工具，不面向未满 14 周岁的儿童，也不会故意收集儿童的个人信息。</p>
+
+  <h2>你的选择与联系方式</h2>
+  <p>你可以随时清除浏览器的本地存储与 Cookie，也可以通过上述 Google 广告设置控制个性化广告。如对本站的隐私处理有疑问，或希望了解、删除与故障上报有关的记录，请通过 GitHub 仓库提交 issue：<a href="https://github.com/baishan-35/starscope/issues" target="_blank" rel="noopener">github.com/baishan-35/starscope/issues</a>。</p>
+
+  <h2>政策更新</h2>
+  <p>我们可能不时更新本政策。更新后的版本会发布在本页面，并标注更新日期。</p>
+
+  <div class="en" lang="en">
+    <h2>Privacy Policy (English)</h2>
+    <p>Last updated: December 16, 2026. This policy explains how Starscope (starscope.top) handles information when you visit. Starscope is an independent GitHub project discovery tool and is not affiliated with, authorized by, or endorsed by GitHub, Inc.</p>
+    <h3>Information we process</h3>
+    <p><strong>Local storage.</strong> We have no accounts. Your theme, interface language and favourites stay in your browser's localStorage and are not sent to our servers.</p>
+    <p><strong>Diagnostics.</strong> If a script error or data-chunk failure occurs, the error type, message, page path, active view and browser user-agent are sent to this site's same-origin /api/errors endpoint solely to diagnose faults; no cookies, credentials or account data are included. The offline single-file build disables reporting.</p>
+    <p><strong>Tag exploration.</strong> Tag exploration sends anonymous requests straight from your browser to the public GitHub API. We do not receive or store those requests or any credentials; GitHub may process them under its own privacy policy.</p>
+    <p><strong>Hosting logs.</strong> This site is hosted on Cloudflare Pages. Cloudflare and we may keep access logs (such as IP address, user-agent, time, requested URL and referrer) for security, troubleshooting and traffic statistics.</p>
+    <h3>Advertising and third-party cookies</h3>
+    <p>We use Google AdSense to display ads. Google and its partners, as third-party advertising vendors, may use cookies or similar technologies to serve ads based on your prior visits to this site and/or other websites. Learn <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">how Google uses information from sites that use its services</a>. You can opt out of personalised advertising in <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener">Google Ads Settings</a> or at <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">aboutads.info/choices</a>. See Google's <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a>. You can manage or delete cookies through your browser settings; ads may still be shown, non-personalised, after you opt out.</p>
+    <h3>Third-party links, children, your choices and contact</h3>
+    <p>Project links point to GitHub and other external sites whose privacy practices are governed by their own policies. This site is a developer tool not directed to children under 14 and does not knowingly collect their personal information. You can clear local storage and cookies at any time or control personalised ads via the links above. For questions about this policy or data from error reports, open an issue at <a href="https://github.com/baishan-35/starscope/issues" target="_blank" rel="noopener">github.com/baishan-35/starscope/issues</a>. We may update this policy; the updated version will appear on this page with a new date.</p>
+  </div>
+</main>
+</body>
+</html>
+"""
+    privacy = privacy.replace("__PRIVACY_CANONICAL__", privacy_canonical)
+    with open(os.path.join(SITE, "privacy.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(privacy)
+
+    # ads.txt authorizes the AdSense publisher for this domain.
+    with open(os.path.join(SITE, "ads.txt"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("google.com, %s, DIRECT, f08c47fec0942fa0\n" % ADSENSE_PUB_ID)
+
+    # Only HTML pages and the API invoke Pages Functions. The HTML routes go
+    # through functions/_middleware.js, which adds a per-request nonce CSP for
+    # AdSense; static assets stay on the CDN without a Function invocation.
+    routes = {
+        "version": 1,
+        "include": ["/", "/index.html", "/catalogue", "/catalogue.html",
+                    "/privacy", "/privacy.html", "/api/*"],
+        "exclude": [],
+    }
+    with open(os.path.join(SITE, "_routes.json"), "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(routes, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
     rss_xml = build_rss(trending, now)
     if rss_xml:
         with open(os.path.join(SITE, "rss.xml"), "w", encoding="utf-8", newline="\n") as fh:
@@ -1109,19 +1240,13 @@ a:focus-visible{outline:2px solid #79c0ff;outline-offset:3px}
                      + json.dumps(chunk, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
                      + ";\n")
 
-    # Cloudflare Pages response headers: a security CSP plus long-cache for the
-    # static assets. Harmless on GitHub Pages (it is ignored there). The CSP is
-    # audit-strict: no inline scripts (script-src 'self' only); 'unsafe-inline'
-    # is allowed solely for styles because catalogue.html ships an inline
-    # <style> and the app writes CSS custom properties inline for theming.
-    # connect-src permits the live tag-explorer queries to api.github.com.
+    # Cloudflare Pages response headers for static assets. HTML pages get their
+    # Content-Security-Policy per request from functions/_middleware.js: the
+    # AdSense script needs a nonce-based 'strict-dynamic' policy (Google's
+    # current CSP guidance), which a static header cannot carry. The remaining
+    # headers cover static security defaults and cache lifetimes.
     headers = (
         "/*\n"
-        "  Content-Security-Policy: default-src 'self'; script-src 'self';"
-        " style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
-        " font-src 'self' data:; connect-src 'self' https://api.github.com;"
-        " object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
-        " form-action 'none'\n"
         "  X-Content-Type-Options: nosniff\n"
         "  Referrer-Policy: strict-origin-when-cross-origin\n"
         "  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()\n"

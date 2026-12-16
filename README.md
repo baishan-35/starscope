@@ -44,6 +44,17 @@ python build_github_explorer.py --force --ci   # 严格模式：数据异常即�
 
 `site/index.html` 带 Open Graph / Twitter 卡片与 JSON-LD `WebSite` 元数据；`canonical`、`og:url`、`site/sitemap.xml` 和 `robots.txt` 的 Sitemap 行只在配置了 `SITE_URL` 时生成。单文件离线版不带 canonical（它没有公开地址）。
 
+## 广告与隐私
+
+站点通过 Google AdSense 变现，publisher 为 `pub-7360508186906393`：
+
+- **验证代码**：构建时向 `site/index.html` 与 `site/catalogue.html` 的 `<head>` 注入 AdSense 站点验证脚本；离线单文件 `github-explorer.html` 不包含任何广告代码。
+- **ads.txt**：构建生成 `site/ads.txt`，内容为 `google.com, pub-7360508186906393, DIRECT, f08c47fec0942fa0`。
+- **CSP**：AdSense 官方 CSP 指南要求 nonce + `strict-dynamic`。`functions/_middleware.js` 为每个 HTML 响应生成随机 nonce，给所有 `<script>` 标签补上 nonce，并设置 `Content-Security-Policy`；`site/_routes.json` 让 HTML 页面与 `/api/*` 进入 Pages Functions，静态资源仍直接走 CDN。`site/_headers` 只保留其余安全头与缓存规则。
+- **隐私政策**：`site/privacy.html` 为中英双语页面，披露本地存储、错误上报、标签查询、Cloudflare 访问日志与 AdSense 广告 Cookie，并给出 Google 广告设置与 opt-out 链接；页脚与静态目录页都有入口。
+
+广告单元（`<ins class="adsbygoogle">` 或 Auto ads）尚未放置；站点通过 AdSense 审核后再按需添加。
+
 ## 项目结构
 
 ```
@@ -53,9 +64,11 @@ src/app.css               组件样式
 src/app.js                前端逻辑
 src/favicon.svg           品牌标记
 build_github_explorer.py  抓数据 + 校验 + 打包
-site/                     可部署站点（index.html / catalogue.html /
-                          assets / data / robots.txt / sitemap.xml*）
+site/                     可部署站点（index.html / catalogue.html / privacy.html /
+                          ads.txt / _headers / _routes.json / assets / data /
+                          robots.txt / sitemap.xml* / functions）
 github-explorer.html      自包含单文件版
+functions/                Cloudflare Pages Functions：api/errors.js 与 _middleware.js
 .github/workflows/        定时刷新快照的 CI
 tests/                    静态、对比度、真实浏览器三套检查
 ```

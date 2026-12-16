@@ -103,7 +103,7 @@ check(data.coverage.gainSource && ['daily', 'weekly', 'monthly'].every(p => data
 
 /* ---- build outputs ---- */
 for (const [label, html] of [['single-file', single], ['site', site]]) {
-  check(!/__STYLE_BLOCK__|__DATA_BLOCK__|__APP_SCRIPT__|__FAVICON_BLOCK__|__SEO_BLOCK__|__MONITOR_BLOCK__|__RSS_LINK__|__TIME__/.test(html),
+  check(!/__STYLE_BLOCK__|__DATA_BLOCK__|__APP_SCRIPT__|__FAVICON_BLOCK__|__SEO_BLOCK__|__MONITOR_BLOCK__|__ADSENSE_BLOCK__|__RSS_LINK__|__TIME__/.test(html),
     `${label}: no unreplaced placeholders`);
   check(!/(?:gho_|ghp_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{16,}/.test(html),
     `${label}: no GitHub credential embedded`);
@@ -146,6 +146,44 @@ check(/expirationTtl/.test(fnSrc) && /8192/.test(fnSrc) && /sameOrigin/.test(fnS
   'the function caps payload size, checks same-origin, and TTLs its writes');
 check(read('site/_headers').includes('/api/*') && read('site/_headers').includes('no-store'),
   '_headers marks /api/* as no-store');
+
+/* ---- AdSense + nonce CSP + privacy policy ---- */
+const ADS_CLIENT = 'ca-pub-7360508186906393';
+const adsSnippet = 'pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + ADS_CLIENT;
+check(site.includes(adsSnippet), 'site/index.html carries the AdSense site-ownership snippet');
+check(read('site/catalogue.html').includes(adsSnippet), 'catalogue carries the AdSense snippet');
+check(!single.includes('adsbygoogle.js'), 'offline single-file build ships no ad script');
+check(!site.includes('__ADSENSE_BLOCK__') && !site.includes('data-ad-client'),
+  'site HTML ships no ad-unit markup before approval (snippet only)');
+check(read('site/ads.txt').trim() === 'google.com, pub-7360508186906393, DIRECT, f08c47fec0942fa0',
+  'ads.txt authorizes the AdSense publisher');
+check(fs.existsSync(path.join(root, 'site', 'functions', '_middleware.js'))
+      && read('site/functions/_middleware.js') === read('functions/_middleware.js'),
+  'nonce middleware is copied verbatim into site/functions');
+const middleware = read('functions/_middleware.js');
+check(/crypto\.getRandomValues/.test(middleware) && /script-src 'nonce-/.test(middleware)
+      && /'strict-dynamic'/.test(middleware) && /Content-Security-Policy/.test(middleware),
+  'HTML middleware emits a per-request nonce CSP with strict-dynamic for AdSense');
+check(/frame-src https:/.test(middleware) && /img-src 'self' data: blob: https:/.test(middleware),
+  'middleware CSP permits ad iframes and creative images');
+check(!/Content-Security-Policy/.test(read('site/_headers')),
+  'static _headers no longer pins a CSP that would block AdSense');
+const routes = JSON.parse(read('site/_routes.json'));
+check(routes.version === 1 && routes.include.includes('/api/*'),
+  '_routes.json keeps the error endpoint on Pages Functions');
+check(['/', '/catalogue', '/privacy'].every(p => routes.include.includes(p)),
+  '_routes.json routes the HTML pages through the nonce middleware');
+const privacy = read('site/privacy.html');
+check(/Google AdSense/.test(privacy) && /Cookie/.test(privacy)
+      && /policies\.google\.com\/technologies\/partner-sites/.test(privacy)
+      && /aboutads\.info\/choices/.test(privacy),
+  'privacy policy discloses AdSense cookies, Google data use and opt-out links');
+check(site.includes('privacy.html') && read('site/catalogue.html').includes('privacy.html'),
+  'primary and catalogue pages link the privacy policy');
+check(!/无第三方统计与广告/.test(site) && /Google AdSense/.test(site),
+  'site privacy copy no longer claims it runs no ads');
+check(read('site/ads.txt') !== '' && /google\.com, pub-/.test(read('site/ads.txt')),
+  'ads.txt is a valid google.com DIRECT record');
 /* SITE_URL build turns the beacon on; the local default build keeps it off. */
 const reportCfg = (site.match(/__ERROR_REPORT_URL__="([^"]*)"/) || [])[1] || '';
 check(reportCfg === '/api/errors' || reportCfg === '',
