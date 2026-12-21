@@ -1583,11 +1583,14 @@ ul{padding-left:1.4rem}
     # Only HTML pages and the API invoke Pages Functions. The HTML routes go
     # through functions/_middleware.js, which adds a per-request nonce CSP for
     # AdSense; static assets stay on the CDN without a Function invocation.
+    # Pages rejects a splat rule that also matches an explicit rule in the
+    # same list (for example both /tags/* and /tags/index.html). Keep only
+    # the non-overlapping forms; the splat already covers directory indexes.
     routes = {
         "version": 1,
         "include": ["/", "/index.html", "/catalogue", "/catalogue.html",
                     "/privacy", "/privacy.html", "/en", "/en/", "/en/index.html",
-                    "/tags", "/tags/", "/tags/index.html", "/tags/*", "/api/*",
+                    "/tags", "/tags/*", "/api/*",
                     "/weekly", "/weekly/*", "/p/*"],
         # Content-addressed bundles never need a Function invocation.
         "exclude": ["/assets/*", "/data/*", "/favicon.ico", "/og-image.png",

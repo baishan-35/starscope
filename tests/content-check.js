@@ -56,6 +56,12 @@ for (const p of ['/weekly', '/weekly/*', '/p/*', '/api/*', '/tags/*']) {
   check(routes.include.includes(p), `Functions route: ${p}`);
 }
 check(routes.exclude.includes('/assets/*') && routes.exclude.includes('/data/*'), 'static assets bypass Functions');
+// Wrangler rejects this at deploy time, not at request time: a /* rule
+// overlaps every more specific rule under the same prefix in its own list.
+const hasSplatOverlap = rules => rules.some((rule, i) => rule.endsWith('/*')
+  && rules.some((other, j) => i !== j && other.startsWith(rule.slice(0, -1))));
+check(!hasSplatOverlap(routes.include) && !hasSplatOverlap(routes.exclude),
+  'Functions routes contain no overlapping splat and explicit rules');
 
 /* ---- Public data screening ---- */
 const bad = /(?<![a-z0-9])(?:hentai|nsfw|porn(?:ography)?|xxx|nude|nudes|nsfl|onlyfans|fansly|erotic|lewd|fetish|escort|sex|sexual|adult|r-?18|18\+|rule34|e-?hentai|milf)(?![a-z0-9])/i;
