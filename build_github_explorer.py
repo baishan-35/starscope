@@ -628,7 +628,7 @@ def record_history(history, base, trending, newstars, now_ts):
 def main():
     print("proxy: %s | token: %s | curl: %s | ci: %s" % (
         PROXY or "direct", "yes" if TOKEN else "no", CURL, CI), flush=True)
-    for f in ("index.template.html", "tokens.css", "app.css", "app.js", "monitor.js", "i18n.js", "favicon.svg", "favicon.ico"):
+    for f in ("index.template.html", "tokens.css", "app.css", "app.js", "monitor.js", "i18n.js", "favicon.svg", "favicon.ico", "og-image.png"):
         if not os.path.exists(os.path.join(SRC, f)):
             raise SystemExit("Missing source file: src/" + f)
 
@@ -838,7 +838,8 @@ def main():
             '<meta property="og:locale" content="zh_CN">',
             '<meta property="og:title" content="%s">' % esc(SEO_TITLE),
             '<meta property="og:description" content="%s">' % esc(SEO_DESC),
-            '<meta name="twitter:card" content="summary">',
+            ('<meta name="twitter:card" content="summary_large_image">' if SITE_URL
+             else '<meta name="twitter:card" content="summary">'),
             '<meta name="twitter:title" content="%s">' % esc(SEO_TITLE),
             '<meta name="twitter:description" content="%s">' % esc(SEO_DESC),
         ]
@@ -846,6 +847,14 @@ def main():
             lines += [
                 '<link rel="canonical" href="%s/">' % esc(SITE_URL),
                 '<meta property="og:url" content="%s/">' % esc(SITE_URL),
+                '<meta property="og:image" content="%s/assets/og-image.png">' % esc(SITE_URL),
+                '<meta property="og:image:width" content="1200">',
+                '<meta property="og:image:height" content="630">',
+                '<meta property="og:image:alt" content="Starscope · GitHub 项目雷达">',
+                '<meta name="twitter:image" content="%s/assets/og-image.png">' % esc(SITE_URL),
+                '<link rel="alternate" hreflang="zh-CN" href="%s/">' % esc(SITE_URL),
+                '<link rel="alternate" hreflang="en" href="%s/en/">' % esc(SITE_URL),
+                '<link rel="alternate" hreflang="x-default" href="%s/">' % esc(SITE_URL),
             ]
         ld = {"@context": "https://schema.org", "@type": "WebSite",
               "name": "Starscope", "description": SEO_DESC, "inLanguage": "zh-CN"}
@@ -949,6 +958,181 @@ __ROWS__
                     .replace("__ROWS__", body_rows)
                     .replace("__CATS__", cat_links))
 
+    def page_style():
+        return """<style>
+  body { font-family: var(--font-body); background: var(--bg); color: var(--text); }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: var(--space-10) var(--space-5) var(--space-20); }
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: var(--space-4); margin-bottom: var(--space-8); }
+  .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.02em; }
+  h1 { font-size: clamp(1.6rem, 3.5vw, 2.3rem); line-height: 1.2; margin: 0 0 var(--space-3); }
+  h2 { font-size: 1.15rem; margin: var(--space-10) 0 var(--space-3); }
+  p { color: var(--text-muted); line-height: 1.7; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .meta { font-size: .9rem; }
+  .cats { columns: 3; padding-left: var(--space-5); line-height: 2; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-muted); font-weight: 600; font-size: .82rem; }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; width: 1%; }
+  .desc { color: var(--text-muted); }
+  .foot { margin-top: var(--space-12); padding-top: var(--space-6); border-top: 1px solid var(--border); font-size: .88rem; }
+  .lede { font-size: 1.1rem; max-width: 62ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-5); }
+  .card { border: 1px solid var(--border); border-radius: 12px; padding: var(--space-5); }
+  @media (max-width: 600px) { .cats { columns: 1; } .desc { display: none; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>"""
+
+    def build_tag_hub(topics, generated, slug_map):
+        """Crawlable topic hub: real tag links, no JavaScript required."""
+        items = "\n".join(
+            '<li><a href="%s/">%s</a> <span class="meta">%d 个项目</span></li>'
+            % (esc(slug_map[t["t"]]), esc("#" + t["t"]), t["n"])
+            for t in topics
+        )
+        canonical = ('<link rel="canonical" href="%s/tags/">' % esc(SITE_URL)) if SITE_URL else ""
+        page = """<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>标签索引 · Starscope GitHub 项目雷达</title>
+<meta name="description" content="按 topic 标签浏览 GitHub 项目：从 star、ai、tool 等标签出发，查看每个标签下的项目清单与涨势。">
+<meta name="robots" content="index,follow">
+__CANONICAL__
+__ADSENSE__
+<link rel="stylesheet" href="../assets/app.css">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+__STYLE__
+</head>
+<body>
+<main class="wrap">
+  <div class="topbar"><span class="brand">Starscope</span><a href="../index.html">← 打开完整项目浏览器</a></div>
+  <h1>标签索引</h1>
+  <p class="lede">每个标签页都直接列出快照中带该 topic 的项目与星标数，不需要 JavaScript。点标签进入静态清单，或用主站的标签探索实时向 GitHub 查询目录之外的项目。</p>
+  <p class="meta">数据快照：__TIME__（北京时间） · 星标数据以 GitHub 实时页面为准</p>
+  <h2>全部标签（按收录项目数）</h2>
+  <ul class="cats">__ITEMS__</ul>
+  <div class="foot"><p><strong>边界：</strong>这里只统计本站快照已收录的项目，不是 GitHub 全量仓库；「全部」指已收录项目。</p></div>
+</main>
+</body>
+</html>
+"""
+        return (page.replace("__CANONICAL__", canonical)
+                    .replace("__ADSENSE__", ADSENSE_SNIPPET)
+                    .replace("__STYLE__", page_style())
+                    .replace("__TIME__", esc(generated))
+                    .replace("__ITEMS__", items))
+
+    def build_tag_page(topic, rows, generated, canonical_path):
+        """One static, indexable page per popular topic."""
+        top = sorted(rows, key=lambda r: -(r.get("s") or 0))[:30]
+        body_rows = "\n".join(
+            '<tr><td class="num">%d</td>'
+            '<td><a href="%s" rel="noopener noreferrer">%s</a></td>'
+            '<td class="num">%s</td><td>%s</td><td class="desc">%s</td></tr>'
+            % (i, esc(r.get("u") or "https://github.com/" + r["n"]),
+               esc(r["n"]), format(r.get("s") or 0, ","),
+               esc(r.get("l") or "—"), esc((r.get("d") or "")[:150]))
+            for i, r in enumerate(top, 1)
+        )
+        canonical = ('<link rel="canonical" href="%s%s">' % (esc(SITE_URL), esc(canonical_path))) if SITE_URL else ""
+        live = "index.html?view=tags&amp;tag=" + quote(topic, safe="")
+        page = """<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#__TOPIC__ GitHub 项目 · Starscope</title>
+<meta name="description" content="Starscope 收录的 __TOPIC__ 标签 GitHub 项目，按累计星标从高到低列出前 30 个，并附涨势与标签探索入口。">
+<meta name="robots" content="index,follow">
+__CANONICAL__
+__ADSENSE__
+<link rel="stylesheet" href="../../assets/app.css">
+<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+__STYLE__
+</head>
+<body>
+<main class="wrap">
+  <div class="topbar"><span class="brand">Starscope</span><a href="../../index.html">← 打开完整项目浏览器</a></div>
+  <h1>#__TOPIC__ 项目</h1>
+  <p class="lede">本页列出快照中带 <code>__TOPIC__</code> 标签、累计星标最高的 30 个项目。__TOTAL__ 个已收录项目带这个标签；想看实时结果（包括本站未收录的项目），请用<a href="../../__LIVE__">主站的标签探索</a>。</p>
+  <p class="meta">数据快照：__TIME__（北京时间） · 星标数据以 GitHub 实时页面为准</p>
+  <table>
+    <thead><tr><th>#</th><th>项目</th><th>星标</th><th>语言</th><th class="desc">简介</th></tr></thead>
+    <tbody>__ROWS__</tbody>
+  </table>
+  <div class="foot"><p><strong>边界：</strong>这里只统计本站快照已收录的项目，不是 GitHub 全量仓库；涨得快不等于质量好。</p>
+  <p><a href="../index.html">← 返回标签索引</a> · <a href="../../catalogue">累计目录</a></p></div>
+</main>
+</body>
+</html>
+"""
+        return (page.replace("__TOPIC__", esc(topic))
+                    .replace("__TOTAL__", str(len(rows)))
+                    .replace("__LIVE__", live)
+                    .replace("__CANONICAL__", canonical)
+                    .replace("__ADSENSE__", ADSENSE_SNIPPET)
+                    .replace("__STYLE__", page_style())
+                    .replace("__TIME__", esc(generated))
+                    .replace("__ROWS__", body_rows))
+
+    def build_english(generated):
+        """A crawlable English landing page; the app itself stays runtime-i18n."""
+        canonical = ('<link rel="canonical" href="%s/en/">' % esc(SITE_URL)) if SITE_URL else ""
+        alt = ""
+        image = ""
+        if SITE_URL:
+            alt = ("\n".join([
+                '<link rel="alternate" hreflang="en" href="%s/en/">' % esc(SITE_URL),
+                '<link rel="alternate" hreflang="zh-CN" href="%s/">' % esc(SITE_URL),
+                '<link rel="alternate" hreflang="x-default" href="%s/">' % esc(SITE_URL),
+                '<meta property="og:url" content="%s/en/">' % esc(SITE_URL),
+                '<meta property="og:locale" content="en_US">',
+                '<meta property="og:image" content="%s/assets/og-image.png">' % esc(SITE_URL),
+            ]))
+            image = ""
+        page = """<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starscope · GitHub project radar</title>
+<meta name="description" content="Browse GitHub projects by category and topic, with complete star rankings, momentum windows and a live topic graph. No login required.">
+<meta name="robots" content="index,follow">
+__CANONICAL__
+__ALT__
+__ADSENSE__
+<link rel="stylesheet" href="../assets/app.css">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+__STYLE__
+</head>
+<body>
+<main class="wrap">
+  <div class="topbar"><span class="brand">Starscope</span><a href="../index.html?lang=en">中文版 / Chinese version →</a></div>
+  <h1>Don't let good projects hide in old rankings.</h1>
+  <p class="lede">Starscope is an independent GitHub discovery tool. Browse every recorded project from highest to lowest score — no top-N truncation — and see what is actually growing right now.</p>
+  <p class="meta">Snapshot: __TIME__ (Beijing time) · Star counts follow GitHub's live pages</p>
+  <div class="grid">
+    <section class="card"><h2>Stock</h2><p>Cumulative stars from GitHub Search API, grouped by category, up to 200 results per category. Good for mature infrastructure — older projects have a head start.</p></section>
+    <section class="card"><h2>Flow</h2><p>Daily, weekly and monthly star deltas merged from 16 GitHub Trending pages, ranked by real gained stars and backed by our own daily snapshots when available.</p></section>
+    <section class="card"><h2>Graph</h2><p>Start from any topic, query other repositories under that tag, then follow related topics to find projects outside our snapshot.</p></section>
+  </div>
+  <h2>Start exploring</h2>
+  <p><a href="../index.html?lang=en">Open the full browser in English</a> · <a href="../catalogue">Static project catalogue</a> · <a href="../tags/">Topic index</a></p>
+  <div class="foot"><p><strong>Scope:</strong> "All" means every project in our snapshot, not all GitHub repositories. Trending data is only the head slice of GitHub Trending; fast growth does not guarantee quality.</p>
+  <p><strong>Independent:</strong> Starscope is not affiliated with or endorsed by GitHub, Inc. GitHub is a trademark of GitHub, Inc.</p></div>
+</main>
+</body>
+</html>
+"""
+        return (page.replace("__CANONICAL__", canonical)
+                    .replace("__ALT__", alt)
+                    .replace("__ADSENSE__", ADSENSE_SNIPPET)
+                    .replace("__STYLE__", page_style())
+                    .replace("__TIME__", esc(generated)))
+
     def build_rss(trending, generated):
         """Weekly-gain digest feed. RSS items need absolute links, so this is
         only emitted for a configured public origin (same rule as sitemap)."""
@@ -1011,11 +1195,11 @@ __ROWS__
                 if SITE_URL else "")
     site_index = fill(
         '<link rel="stylesheet" href="assets/app.css">',
-        '<script src="data/snapshot.js"></script>'
-        '<script src="data/momentum.js"></script>'
-        '<script src="data/repos-0.js"></script>',
-        '<script src="assets/i18n.js"></script>'
-        '<script src="assets/app.js"></script>',
+        '<script defer src="data/snapshot.js"></script>'
+        '<script defer src="data/momentum.js"></script>'
+        '<script defer src="data/repos-0.js"></script>',
+        '<script defer src="assets/i18n.js"></script>'
+        '<script defer src="assets/app.js"></script>',
         '<link rel="icon" href="favicon.ico" sizes="any">'
         '<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">',
         seo_meta(True),
@@ -1027,6 +1211,41 @@ __ROWS__
         fh.write(site_index)
     with open(os.path.join(SITE, "catalogue.html"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(build_catalogue(base, payload["cats"], now))
+
+    # Crawlable topic pages + English landing. Both are plain HTML so crawlers
+    # and no-JS visitors see real content; the interactive app stays unchanged.
+    top_topics = topics[:40]
+    tag_dir = os.path.join(SITE, "tags")
+    if os.path.isdir(tag_dir):
+        shutil.rmtree(tag_dir)
+    os.makedirs(tag_dir)
+    topic_slugs, used_slugs, tag_urls = {}, set(), []
+    for item in top_topics:
+        topic = item["t"]
+        slug = re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-") or "topic"
+        if slug in used_slugs:
+            continue
+        used_slugs.add(slug)
+        topic_slugs[topic] = slug
+    with open(os.path.join(tag_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(build_tag_hub(top_topics, now, topic_slugs))
+    for topic, slug in topic_slugs.items():
+        needle = topic.lower()
+        rows = [r for r in base if needle in [str(t).lower() for t in (r.get("t") or [])]]
+        if not rows:
+            continue
+        page_dir = os.path.join(tag_dir, slug)
+        os.makedirs(page_dir, exist_ok=True)
+        page_path = "/tags/%s/" % slug
+        with open(os.path.join(page_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(build_tag_page(topic, rows, now, page_path))
+        tag_urls.append((page_path, "weekly", "0.6"))
+    en_dir = os.path.join(SITE, "en")
+    os.makedirs(en_dir, exist_ok=True)
+    with open(os.path.join(en_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(build_english(now))
+    shutil.copyfile(os.path.join(SRC, "og-image.png"),
+                    os.path.join(SITE, "assets", "og-image.png"))
     # Without a 404.html, Cloudflare Pages falls back to SPA behaviour and
     # answers unknown URLs with 200 + the homepage (a soft 404). Shipping one
     # makes Pages return a real 404 status for those URLs.
@@ -1167,7 +1386,8 @@ ul{padding-left:1.4rem}
     routes = {
         "version": 1,
         "include": ["/", "/index.html", "/catalogue", "/catalogue.html",
-                    "/privacy", "/privacy.html", "/api/*"],
+                    "/privacy", "/privacy.html", "/en", "/en/", "/en/index.html",
+                    "/tags", "/tags/", "/tags/index.html", "/tags/*", "/api/*"],
         "exclude": [],
     }
     with open(os.path.join(SITE, "_routes.json"), "w", encoding="utf-8", newline="\n") as fh:
@@ -1185,7 +1405,8 @@ ul{padding-left:1.4rem}
     if SITE_URL:
         robots += "Sitemap: %s/sitemap.xml\n" % SITE_URL
         today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
-        urls = [("/", "daily", "1.0"), ("/catalogue", "daily", "0.8")]
+        urls = [("/", "daily", "1.0"), ("/catalogue", "daily", "0.8"),
+                ("/en/", "weekly", "0.7"), ("/tags/", "weekly", "0.7")] + tag_urls
         sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
         for path, freq, prio in urls:

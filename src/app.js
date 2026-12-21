@@ -1070,6 +1070,12 @@ window.addEventListener('popstate', applyUrl);
 
 /* ---------- boot ---------- */
 readUrl();
+// The English landing page deep-links here with ?lang=en so crawlers get a
+// static English page while visitors still land in the translated app.
+const bootLang = new URLSearchParams(location.search).get('lang');
+if((bootLang === 'en' || bootLang === 'zh') && window.STASCOPE_I18N){
+  window.STASCOPE_I18N.set(bootLang);
+}
 setupTheme();
 setupLang();
 setupMenu();

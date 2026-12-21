@@ -300,6 +300,14 @@ check(!/__[A-Z_]+__/.test(catalogue), 'catalogue has no unreplaced placeholders'
 check(/^User-agent: \*/m.test(read('site/robots.txt')), 'robots.txt has a valid user-agent rule');
 check(/404/.test(read('site/404.html')) && /noindex/.test(read('site/404.html')) && /返回 Starscope 首页/.test(read('site/404.html')),
   'a custom 404.html ships so unknown URLs get a real 404, not a soft-404 homepage');
+check(/property="og:image"/.test(site) && /hreflang="en"/.test(site),
+  'homepage ships an og:image and an English hreflang alternate');
+check(/<html lang="en"/.test(read('site/en/index.html')) && /Open the full browser in English/.test(read('site/en/index.html')),
+  'a crawlable English landing page ships');
+check(/<ul class="cats">[\s\S]*?<li>/.test(read('site/tags/index.html')),
+  'the topic hub ships real tag links');
+check(read('site/sitemap.xml').includes('/en/') && read('site/sitemap.xml').includes('/tags/'),
+  'sitemap advertises the English and topic pages');
 
 /* ---- Tier D: detail sheet + favourites ---- */
 check(/role="dialog"/.test(tpl) && /aria-modal="true"/.test(tpl) && /id="detailTitle"/.test(tpl),
