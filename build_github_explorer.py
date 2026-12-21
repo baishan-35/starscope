@@ -628,7 +628,7 @@ def record_history(history, base, trending, newstars, now_ts):
 def main():
     print("proxy: %s | token: %s | curl: %s | ci: %s" % (
         PROXY or "direct", "yes" if TOKEN else "no", CURL, CI), flush=True)
-    for f in ("index.template.html", "tokens.css", "app.css", "app.js", "monitor.js", "i18n.js", "favicon.svg"):
+    for f in ("index.template.html", "tokens.css", "app.css", "app.js", "monitor.js", "i18n.js", "favicon.svg", "favicon.ico"):
         if not os.path.exists(os.path.join(SRC, f)):
             raise SystemExit("Missing source file: src/" + f)
 
@@ -1016,6 +1016,7 @@ __ROWS__
         '<script src="data/repos-0.js"></script>',
         '<script src="assets/i18n.js"></script>'
         '<script src="assets/app.js"></script>',
+        '<link rel="icon" href="favicon.ico" sizes="any">'
         '<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">',
         seo_meta(True),
         site_monitor,
@@ -1226,6 +1227,9 @@ ul{padding-left:1.4rem}
                 shutil.copyfile(os.path.join(root, fn), os.path.join(dst_dir, fn))
     with open(os.path.join(SITE, "assets", "favicon.svg"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(favicon)
+    # Browsers request /favicon.ico at the site root even when an SVG icon is
+    # declared; ship a real ICO so it never produces a 404.
+    shutil.copyfile(os.path.join(SRC, "favicon.ico"), os.path.join(SITE, "favicon.ico"))
     with open(os.path.join(SITE, "data", "snapshot.js"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write("window.SNAPSHOT = "
                  + json.dumps(meta_payload, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
