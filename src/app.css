@@ -278,10 +278,21 @@
 
 /* ============ entrance motion: one deliberate pass ============ */
 @media (prefers-reduced-motion: no-preference) {
-  [data-reveal] { opacity: 0; transform: translateY(20px); animation: reveal var(--dur-slower) var(--ease-out) forwards; }
-  [data-reveal]:nth-child(2) { animation-delay: 60ms; }
-  [data-reveal]:nth-child(3) { animation-delay: 120ms; }
-  [data-reveal]:nth-child(4) { animation-delay: 180ms; }
+  [data-reveal] {
+    --stagger-step: 60ms;
+    opacity: 0;
+    transform: translateY(20px);
+    animation: reveal var(--dur-slower) var(--ease-out) forwards;
+  }
+  /* @supports uses a literal time: var() makes the check always pass. */
+  @supports (animation-delay: calc(sibling-index() * 0.1s)) {
+    [data-reveal] { animation-delay: calc((sibling-index() - 1) * var(--stagger-step)); }
+  }
+  @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+    [data-reveal]:nth-child(2) { animation-delay: 60ms; }
+    [data-reveal]:nth-child(3) { animation-delay: 120ms; }
+    [data-reveal]:nth-child(4) { animation-delay: 180ms; }
+  }
 }
 @keyframes reveal { to { opacity: 1; transform: none; } }
 

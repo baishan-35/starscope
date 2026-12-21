@@ -739,6 +739,9 @@ async function copyLink(){
 /* ---------- chrome: theme, menu, hero, routing, language ---------- */
 function applyTheme(t){
   document.documentElement.dataset.theme = t;
+  // Keep the native UI (scrollbars, form controls) in sync with the override.
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if(meta) meta.content = t === 'dark' ? 'dark' : 'light';
   $('themeToggle').textContent = t === 'dark' ? '◐' : '◑';
   $('themeToggle').setAttribute('aria-label', t === 'dark' ? '切换到浅色主题' : '切换到深色主题');
   try{ localStorage.setItem('starscope-theme', t); }catch(e){}
@@ -1030,7 +1033,14 @@ $('ctaTags').onclick = () => showView('tags', true);
 $('heroRising').onclick = () => showView('rising', true);
 $('heroExplore').onclick = () => { const el = $('explore'); if(el && el.scrollIntoView) el.scrollIntoView({behavior:'smooth'}); };
 $('tagGo').onclick = runTagSearch;
-$('tagInput').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); runTagSearch(); } };
+$('tagInput').onkeydown = e => {
+  if(e.key !== 'Enter') return;
+  // Enter confirms an IME candidate for CJK input; don't fire the search then.
+  // keyCode 229 covers Safari's out-of-order compositionend/keydown delivery.
+  if(e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  runTagSearch();
+};
 $('cloudFilter').oninput = () => renderTagPanel();
 $('tagMode').onchange = e => { state.tagMode = e.target.value; if(state.tag) openTag(state.tag); };
 document.querySelectorAll('#tabs [role="tab"]').forEach(b => b.onclick = () => switchView(b.dataset.view));
