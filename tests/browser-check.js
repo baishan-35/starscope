@@ -22,7 +22,11 @@ if (!chrome) { console.log('SKIP: no Chrome/Edge found (set CHROME_PATH)'); proc
 // file://, where a root-absolute path points at the drive root instead of
 // site/, so normalize only the stylesheet href for this local browser run.
 const index = fs.readFileSync(path.join(site, 'index.html'), 'utf8')
-  .replace(/(<link\b[^>]*\bhref=")\/(assets\/)/g, '$1$2');
+  .replace(/(<link\b[^>]*\bhref=")\/(assets\/)/g, '$1$2')
+  // Production roots pin their language and switch by navigating to the
+  // other root. This legacy probe checks the in-page translation API on a
+  // free preview instead, so that its synthetic filename does not navigate.
+  .replace(/\sdata-locale="(?:zh|en)"/, '');
 const headProbe = '<script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message))});</script>';
 const bodyProbe = `<script>
 window.addEventListener('load',function(){setTimeout(function(){
@@ -73,7 +77,9 @@ window.addEventListener('load',function(){setTimeout(function(){
     res.errs=window.__errs||[];
     var lt=d.getElementById('langToggle');
     if(lt){
-      lt.click();
+      res.mirrorEn=mirrorPath('/catalogue?x=1','en');
+      res.mirrorZh=mirrorPath('/en/weekly/','zh');
+      window.STASCOPE_I18N.set('en'); applyLangChrome(); syncChrome(); buildSub(); buildSort(); buildLangs(); buildRail(); render(); renderFavChrome();
       res.langAfter=d.documentElement.lang;
       var tabEl=d.querySelector('#tabs [data-view="total"]');
       res.tabAfter=(tabEl&&tabEl.textContent)||'';
@@ -165,9 +171,10 @@ for (const c of configs) {
   check(r.favToggleShown === true, p('favourites toggle is visible in the summary bar'));
   check(r.langAfter === 'en' && /Catalogue/.test(r.tabAfter),
     p(`language toggle switches the chrome to English (lang=${r.langAfter}, tab="${String(r.tabAfter).slice(0, 24)}")`));
+  check(r.mirrorEn === '/en/catalogue?x=1' && r.mirrorZh === '/weekly/', p('language switch maps real routes to their language mirrors'));
   check(/great projects/.test(r.heroTitle) && /Three metrics/.test(r.methodTitle),
     p(`editorial hero/method copy translates (hero="${String(r.heroTitle).slice(0, 32)}…", method="${String(r.methodTitle).slice(0, 24)}")`));
-  check(/Browse/.test(r.footerH4) && /every indexed repo/.test(r.heroProof) && /^snapshot/.test(r.snapshotStatus),
+  check(/Browse/.test(r.footerH4) && /every indexed repo/.test(r.heroProof) && /^snapshot/i.test(r.snapshotStatus),
     p(`footer/hero-proof/snapshot chrome translates (h4="${r.footerH4}", proof="${String(r.heroProof).slice(0, 22)}", status="${String(r.snapshotStatus).slice(0, 14)}")`));
   check(/courtesy translation/.test(r.legalNotice),
     p('the legal card shows its English courtesy-translation notice'));

@@ -1,0 +1,90 @@
+{
+  "codecrafters-io/build-your-own-x": {
+    "standfirst": "Turn “build it from scratch” into a practical learning path: from assemblers and databases to Git and Docker, pick a wheel to reinvent.",
+    "summary": "Build Your Own X is an open index of hands-on tutorials for people who learn by building. Its links are grouped by the technology you want to understand: explore B-trees, SQLite, or key-value stores to learn databases, or write an HTTP server, DNS resolver, Git, or Docker to see how network and infrastructure software fits together. The value is not a single installable product; it is a set of entry points that helps you decide what to study, in what order, and from which tutorial. It suits developers who already know one programming language and want to close gaps in their understanding by reimplementing the fundamentals. Pick a project you can finish in about two weeks, then follow the index to a tutorial in a language you know.",
+    "highlights": [
+      "Collects tutorials by theme, spanning databases, compilers, operating systems, network services, version control, and game engines.",
+      "Offers projects ranging from small command-line tools to complete systems, so you can choose a difficulty and language that fit your background.",
+      "Each entry points to the original author’s article, video, or source; the GitHub repository is primarily an index and navigation aid."
+    ],
+    "audience": "Early-career and mid-level engineers moving from using frameworks to understanding how they work, computer-science students, and anyone preparing for systems interviews who wants to build rather than memorize.",
+    "caveat": "External tutorials vary in completeness, language versions, and freshness; older articles may need updated dependencies. Inclusion is not an endorsement of tutorial quality, and these projects are not automatically suitable for production."
+  },
+  "public-apis/public-apis": {
+    "standfirst": "A starting point for finding public interfaces: free APIs organized by domain, with a reminder to check authentication, rate limits, and terms before you build.",
+    "summary": "Public APIs is a community-maintained directory of free APIs, grouped into areas such as weather, maps, finance, developer tools, machine learning, and open data. Entries typically identify the API, describe what it offers, and indicate whether it requires a key or OAuth, supports HTTPS, or offers CORS. That makes the list useful when you need a data source for a prototype, visualization, or learning project. Treat it as an evolving directory rather than an SDK: the repository provides the index, while each provider’s official documentation determines how to call the API, its actual quotas, and whether its data can be used commercially.",
+    "highlights": [
+      "Browse by domain and filter by fields such as authentication, HTTPS, and CORS to narrow down candidates quickly.",
+      "The contribution format asks providers to disclose authentication and some limits, reducing the chance of mistaking a demo endpoint for a production service.",
+      "Community submissions can add or update entries, helping the directory keep up with new sources of open data."
+    ],
+    "audience": "Independent developers, frontend learners, data enthusiasts, and anyone researching external data to validate a product idea quickly.",
+    "caveat": "Each provider alone controls free quotas, reliability, and terms. Publicly accessible does not mean unlimited or free for commercial use. For personal data, payment risk controls, or core business systems, read the official terms and plan a fallback if the API changes."
+  },
+  "nilbuild/developer-roadmap": {
+    "standfirst": "Interactive roadmaps to the perennial question “What should I learn for frontend, backend, or DevOps?” Use them as maps, not mandatory checklists.",
+    "summary": "developer-roadmap uses interactive diagrams, written guides, and topic pages to map learning paths for frontend, backend, DevOps, computer-science fundamentals, and various languages and stacks. Each node represents a skill or tool; selecting it can reveal an explanation, related articles, and further resources, helping you see how topics connect. The repository holds roadmap data, website source, and contribution guidance. A useful approach is to start with a target role or project, follow the relevant branches, and fill specific gaps rather than treating the entire diagram as an exam syllabus to complete in order.",
+    "highlights": [
+      "Interactive roadmaps for several career paths and stacks, along with question-based knowledge checks.",
+      "Node descriptions and linked articles connect broad skill labels to concrete concepts you can study in depth.",
+      "The roadmaps and site code are open source, allowing the community to correct outdated material, add translations, and propose new directions."
+    ],
+    "audience": "Self-taught developers deciding what to learn next, people preparing to change roles, and mentors who want a shared vocabulary for mapping a team’s skills.",
+    "caveat": "Tools on any roadmap age as the industry changes, and breadth does not equal a job description. A framework missing from a diagram is not therefore unworthy of learning, and completing a roadmap is not the same as gaining project experience. Prioritize official project documentation and the actual requirements of your target role."
+  },
+  "donnemartin/system-design-primer": {
+    "standfirst": "Break large-scale system design into debatable trade-offs: caching, sharding, consistency, rate limiting, and worked interview examples.",
+    "summary": "System Design Primer is an open learning resource for engineers preparing for system-design interviews or trying to understand large web-service architectures. It starts with scalability, latency, availability, consistency, and CAP, then introduces components including DNS, CDNs, load balancers, reverse proxies, caches, message queues, database replication, and sharding. Worked designs such as URL shorteners, social feeds, and web crawlers connect those pieces through explicit trade-offs. It also provides Anki cards, practice questions, and translations, making it useful for combining reading, diagramming, and explaining a design aloud.",
+    "highlights": [
+      "Moves from performance metrics to component choices to full case studies, with an emphasis on trade-offs rather than one right answer.",
+      "Includes interview questions, solution discussions, and Anki decks for spaced review and mock design sessions.",
+      "Community translations and Markdown-based material make the core lessons easy to read and revisit."
+    ],
+    "audience": "Backend engineers preparing for system-design interviews, and full-stack developers who need a stronger vocabulary for distributed systems and architecture discussions.",
+    "caveat": "The material is oriented toward interview and concept practice; example architectures are not production blueprints. Real systems are constrained by budgets, teams, compliance, and traffic. Some sections age more slowly than others, so verify specific product capabilities in current documentation. Confirm the repository’s licence before republishing or redistributing material."
+  },
+  "jwasham/coding-interview-university": {
+    "standfirst": "A long-running self-study plan for computer science: from complexity and data structures to operating systems and distributed systems, with an emphasis on writing code yourself.",
+    "summary": "Coding Interview University is a study list the author assembled to fill gaps in a computer-science education. It moves from algorithmic complexity, arrays, linked lists, stacks, queues, hash tables, trees, and graphs into recursion, sorting, databases, and topics related to system design, recommending readings, videos, or exercises for each subject. The central method is not collecting resources: it is implementing structures as you learn, keeping notes, and reviewing repeatedly. The repository also includes the author’s experience of self-study and advice on staying motivated, so it works best as a long-term roadmap divided into the time you can realistically invest each day.",
+    "highlights": [
+      "A broad sequence of core computer-science topics commonly tested in programming interviews.",
+      "Encourages implementing data structures, analyzing complexity, and active recall rather than passive video watching.",
+      "Includes a printable progress checklist, study advice, and recommended resources."
+    ],
+    "audience": "Career switchers without a computer-science degree, developers preparing for software-engineering interviews, and self-taught programmers who want a structured review of the fundamentals.",
+    "caveat": "This is one person’s study plan, not an official course or a job guarantee. Interview emphasis differs by company, and the list is long: tailor it to your target role and prioritize real projects. Recommended external links and videos may disappear. If you reuse the material under its stated CC BY-SA 4.0 terms, preserve attribution and share derivatives under the same terms."
+  },
+  "sindresorhus/awesome": {
+    "standfirst": "The front door to Awesome lists: find a trustworthy subject index first, then choose the primary sources worth reading.",
+    "summary": "awesome is a curated meta-list started and maintained by sindresorhus. Its subjects range from programming languages, frontend, backend, and data science to health, music, and reading. It works as a directory of directories: the main list points to subject-specific Awesome lists, which in turn collect articles, tools, courses, books, and communities. That makes it useful for building a mental map of an unfamiliar field, but quality depends on each sublist’s maintainers. Read the contribution guidelines, then favor subject lists that are active, explain their scope, and link to material that is still reachable and relevant.",
+    "highlights": [
+      "A cross-domain meta-index that helps you discover focused collections for a new topic.",
+      "Community guidelines for list format, naming, and inclusion make it easier to identify thoughtfully maintained lists.",
+      "Built around curated links: it is neither a software package nor an installation guide."
+    ],
+    "audience": "Developers at any stage, technical writers, and researchers looking for subject indexes, course lists, tool collections, and resources outside their usual field.",
+    "caveat": "Inclusion is not a recommendation or quality certification. Links can break, and the activity of individual lists varies widely. Do not confuse the number of links with learning progress. When reusing list content, follow the repository’s CC0 terms as well as the terms of each linked list."
+  },
+  "freeCodeCamp/freeCodeCamp": {
+    "standfirst": "More than a free coding-curriculum site: this is the open-source repository for its curriculum, learning platform, and community contributions.",
+    "summary": "freeCodeCamp is the open-source repository of a nonprofit learning platform. It contains interactive curricula, programming challenges and certification project data, along with source code for the website and learning tools. Topics include responsive web design, JavaScript, data structures and algorithms, back-end development and APIs, data visualization, information security, and machine learning. The repository serves two audiences: learners can use it as a route into the curriculum, while open-source contributors can read the contribution guide and start with documentation fixes, translations, or platform improvements. It is not a product that can be deployed with one command to replace the hosted learning platform.",
+    "highlights": [
+      "Public curriculum and challenge material alongside engineering code for the frontend, backend, and supporting tools.",
+      "Beginner-friendly contribution paths, issue labels, and community communication channels.",
+      "Supported by a nonprofit, with free access to the learning content; the repository uses the BSD-3-Clause licence."
+    ],
+    "audience": "Self-learners seeking a structured free curriculum, newcomers who want open-source contribution experience, and frontend or full-stack engineers interested in how an online programming-education platform is built.",
+    "caveat": "The repository contains platform code and curriculum source data; it is not necessarily a simple local copy of the production site. Follow the current CONTRIBUTING guide to configure a development environment. A certificate does not guarantee employment, and the repository’s BSD licence does not override the separate terms of third-party learning resources."
+  },
+  "EbookFoundation/free-programming-books": {
+    "standfirst": "Freely available programming books organized by language and topic: a place to find textbooks and references, not a download site.",
+    "summary": "free-programming-books is maintained by the EbookFoundation and gathers programming books, ebooks, and course materials that can be accessed free of charge, organized by natural language, programming language, and subject. Entries generally link to pages published openly by authors, publishers, or communities. The collection covers introductory tutorials, algorithms, systems programming, databases, networking, and advanced material for individual languages. Start with your preferred language and topic, then compare tables of contents, publication dates, and difficulty across editions and translations. The repository is only an index: it does not host the book files and cannot guarantee that every link will remain available or free.",
+    "highlights": [
+      "Free learning resources organized by language and subject, useful for finding structured textbooks rather than scattered blog posts.",
+      "Book lists for many natural languages, maintained through community collaboration.",
+      "Links point to original public sources so readers can check authorship, edition, and licensing information."
+    ],
+    "audience": "Students on a budget, self-taught developers, and technical leads assembling free reference collections for a team.",
+    "caveat": "Free to read does not mean freely reproducible, translatable, or usable commercially; check each book’s own licence before reuse. Updates and link health vary, and older editions may no longer match the current ecosystem. The repository is licensed CC BY 4.0; attribute it when republishing the list."
+  }
+}

@@ -24,6 +24,11 @@ const uniq = a => [...new Set(a)];
 /* i18n scaffold (src/i18n.js): t() maps Chinese source strings to English
  * when the UI language is en; Chinese is the fallback and the source of truth. */
 const EN = () => !!(window.STASCOPE_I18N && window.STASCOPE_I18N.lang === 'en');
+/* tf(key, vars) translates one complete sentence and fills its placeholders.
+ * Keeping sentences intact avoids English fragments glued together in
+ * Chinese word order (and keeps every CJK UI literal behind t/tf). */
+const tf = (key, vars) => (window.tf ? window.tf(key, vars) : t(key));
+const META_ORIG = {};
 
 const PAGE_SIZE = 60;
 const ONLINE_PAGE_SIZE = 100;
@@ -114,6 +119,7 @@ function syncFavButtons(n){
     b.setAttribute('aria-pressed', String(on));
     b.textContent = on ? '★' : '☆';
     b.setAttribute('aria-label', t(on ? '取消收藏 ' : '收藏 ') + n);
+    b.setAttribute('title', t(on ? '取消收藏' : '收藏该项目'));
   });
 }
 function toggleFav(n){
@@ -130,8 +136,8 @@ function renderFavChrome(){
   tgl.hidden = false;
   tgl.setAttribute('aria-pressed', String(state.favOnly));
   tgl.textContent = state.favOnly
-    ? '★ '+(EN() ? 'Favourites '+FAVS.length+' · show all' : '收藏 '+FAVS.length+' · 点此显示全部')
-    : '☆ '+(EN() ? 'Favourites only' : '只看收藏')+(FAVS.length ? '（'+FAVS.length+'）' : '');
+    ? '★ '+tf('收藏 {n} · 点此显示全部', {n: FAVS.length})
+    : '☆ '+t('只看收藏')+(FAVS.length ? (EN() ? ' ('+FAVS.length+')' : '（'+FAVS.length+'）') : '');
   $('favExport').hidden = !(state.favOnly && FAVS.length);
   $('favClear').hidden = !(state.favOnly && FAVS.length);
 }
@@ -143,7 +149,7 @@ const CHUNK_SIZE = 250;
 // legacy unversioned path also serves single-file builds (which never load chunks).
 const DATA_BASE = (() => {
   const m = document.querySelector('meta[name="starscope-data-base"]');
-  return m && /^data\/[a-f0-9]{12}\/$/.test(m.content) ? m.content : 'data/';
+  return m && /^\/?data\/[a-f0-9]{12}\/$/.test(m.content) ? m.content : 'data/';
 })();
 function loadedChunkCount(){ return (window.REPOS_CHUNKS || []).filter(Boolean).length; }
 function ensureChunk(i){
@@ -268,8 +274,8 @@ function buildRail(){
     rows.forEach(r => catsOf(r).forEach(id => { if(id in counts) counts[id] += 1; }));
   }
   const allN = (state.view === 'total' && DATA.idx) ? (DATA.idx.total || rows.length) : rows.length;
-  const items = [{id:'all', name:'全部项目', n:allN}]
-    .concat(DATA.cats.filter(c => c.id !== 'all').map(c => ({id:c.id, name:c.name, n:counts[c.id]||0})));
+  const items = [{id:'all', name:t('全部项目'), n:allN}]
+    .concat(DATA.cats.filter(c => c.id !== 'all').map(c => ({id:c.id, name:catName(c.id), n:counts[c.id]||0})));
   const list = items.map(x =>
     '<button class="side-item'+(x.n===0?' is-zero':'')+'" type="button" data-cat="'+esc(x.id)+'" aria-pressed="'+(x.id===state.cat)+'">'
     +'<span>'+esc(x.name)+'</span><span class="side-item__count">'+x.n+'</span></button>').join('');
@@ -304,7 +310,7 @@ function buildSub(){
   if(state.view === 'rising'){
     h = '<span class="subbar__label">'+t('时间窗口')+'</span>' + DATA.periods.map(p =>
       '<button class="seg" type="button" data-sub="'+esc(p.id)+'" aria-pressed="'+(p.id===state.sub)+'">'+esc(t(p.name))+'</button>').join('')
-      + '<span class="subbar__label">'+(EN() ? 'real star-gain rows: ' : '共 ')+(DATA.trending[state.sub]||[]).length+(EN() ? '' : ' 条真实增星数据')+'</span>';
+      + '<span class="subbar__label">'+tf('共 {n} 条真实增星数据', {n: (DATA.trending[state.sub]||[]).length})+'</span>';
   } else if(state.view === 'new'){
     h = '<span class="subbar__label">'+t('创建窗口')+'</span>' + DATA.windows.map(w =>
       '<button class="seg" type="button" data-sub="'+esc(w.id)+'" aria-pressed="'+(w.id===state.sub)+'">'+esc(t(w.name))+'</button>').join('');
@@ -335,7 +341,7 @@ function buildLangs(){
   const langs = (DATA.langs && DATA.langs.length)
     ? DATA.langs.slice()
     : uniq(ALLROWS.concat(state.refreshRows).map(r => r.l).filter(Boolean)).sort();
-  $('lang').innerHTML = '<option value="">全部语言</option>'
+  $('lang').innerHTML = '<option value="">'+esc(t('全部语言'))+'</option>'
     + langs.map(l => '<option value="'+esc(l)+'">'+esc(l)+'</option>').join('');
   $('lang').value = state.lang;
 }
@@ -347,7 +353,34 @@ function syncChrome(){
   $('refreshBtn').textContent = t({
     total:'在线补充此分类', rising:'查看数据来源', new:'查看数据来源', tags:'重新查询该标签'
   }[state.view]);
-  document.title = t(VIEWNAME[state.view]) + ' · Starscope';
+  const title = EN()
+    ? (state.view === 'total' ? t('Starscope · GitHub 项目雷达') : t(VIEWNAME[state.view]) + ' · Starscope')
+    : t(VIEWNAME[state.view]) + ' · Starscope';
+  document.title = title;
+  /* English chrome carries its own title/description; never leave the Chinese
+   * SEO copy in the live DOM on /en/. Other previews keep their original meta
+   * and a legacy in-page switch restores the cached value. */
+  const setMeta = (selector, value) => {
+    const el = document.querySelector(selector);
+    if(!el) return;
+    if(EN()){
+      if(!(selector in META_ORIG)) META_ORIG[selector] = el.getAttribute('content') || '';
+      el.setAttribute('content', value);
+    }else if(selector in META_ORIG){
+      el.setAttribute('content', META_ORIG[selector]);
+    }
+  };
+  if(EN()){
+    const desc = t('按分类与标签浏览 GitHub 项目，已收录项目按星标与增量从高到低完整列出，顺着标签发现目录之外的工具。');
+    setMeta('meta[name="description"]', desc);
+    setMeta('meta[property="og:title"]', title);
+    setMeta('meta[property="og:description"]', desc);
+    setMeta('meta[name="twitter:title"]', title);
+    setMeta('meta[name="twitter:description"]', desc);
+  }else{
+    ['meta[name="description"]', 'meta[property="og:title"]', 'meta[property="og:description"]',
+     'meta[name="twitter:title"]', 'meta[name="twitter:description"]'].forEach(sel => setMeta(sel, ''));
+  }
 }
 
 /* ---------- rendering ---------- */
@@ -356,9 +389,9 @@ function badges(r){
   const out = [];
   if(r.lic && r.lic !== 'NOASSERTION') out.push('<span class="badge badge--lic">'+esc(r.lic)+'</span>');
   if(state.view === 'rising') out.push('<span class="badge badge--gain">+'+int(r.gain)+' '+esc(t(periodLabel(state.sub)))+'</span>',
-    '<span class="badge badge--ratio">'+t('涨幅 ')+(r.ratio||0)+'%</span>');
-  if(state.view === 'new') out.push('<span class="badge badge--gain">+'+r.spd+t('星/天')+'</span>',
-    '<span class="badge badge--age">'+(r.age||0)+t(' 天 · 创建 ')+esc(r.c)+'</span>');
+    '<span class="badge badge--ratio">'+esc(tf('涨幅 {ratio}%', {ratio: r.ratio||0}))+'</span>');
+  if(state.view === 'new') out.push('<span class="badge badge--gain">+'+esc(tf('{rate}星/天', {rate: r.spd}))+'</span>',
+    '<span class="badge badge--age">'+esc(tf('{age} 天 · 创建 {date}', {age: r.age||0, date: r.c}))+'</span>');
   if(state.view === 'tags') out.push(r._src === 'online'
     ? '<span class="badge badge--online">'+t('在线发现')+'</span>'
     : '<span class="badge badge--local">'+t('快照')+'</span>');
@@ -378,9 +411,9 @@ function rowHtml(r, i){
   if(r.p) stats.push('<span>'+t('更新 ')+esc(r.p)+'</span>');
   if(r.c && state.view !== 'new') stats.push('<span>'+t('创建 ')+esc(r.c)+'</span>');
   if(r.i) stats.push('<span>issue '+num(r.i)+'</span>');
-  if(typeof r.n30 === 'number') stats.push('<span>'+(EN() ? '30d ' : '30天 ')+(r.n30 >= 0 ? '+' : '')+int(r.n30)+'</span>');
+  if(typeof r.n30 === 'number') stats.push('<span>'+esc(tf('30天 {delta}', {delta: (r.n30 >= 0 ? '+' : '') + int(r.n30)}))+'</span>');
   return '<article class="repo" data-name="'+esc(r.n)+'">'
-    + '<div class="repo__rank" aria-label="第 '+(i+1)+' 条">'+(i+1)+'</div>'
+    + '<div class="repo__rank" aria-label="'+esc(tf('第 {n} 条', {n: i+1}))+'">'+(i+1)+'</div>'
     + '<div class="repo__body"><h3 class="repo__title">'+favBtnHtml(r.n)
     + '<a href="'+esc(r.u || ('https://github.com/' + r.n))+'" target="_blank" rel="noopener">'+esc(r.n)+'</a>'+badges(r)+'</h3>'
     + (r.d ? '<p class="repo__desc">'+esc(r.d)+'</p>' : '')
@@ -409,12 +442,9 @@ function renderLoadmore(total, shown){
   if(shown >= total){ box.hidden = true; return; }
   box.hidden = false;
   const cov = DATA.coverage || {};
-  $('loadmoreInfo').textContent = EN()
-    ? 'Showing '+shown+' of '+total+' projects · auto-loads on scroll'
-      + (cov.unique ? ' · snapshot covers '+int(cov.unique)+' projects' : '')
-    : '已显示 ' + shown + ' / 共 ' + total
-      + ' 个 · 滚动到底自动继续加载' + (cov.unique ? ' · 本快照共收录 ' + int(cov.unique) + ' 个项目' : '');
-  $('showAllBtn').textContent = (EN() ? 'Show all ' : '显示全部 ') + total + (EN() ? '' : ' 个');
+  $('loadmoreInfo').textContent = tf('已显示 {shown} / 共 {total} 个 · 滚动到底自动继续加载', {shown, total})
+    + (cov.unique ? tf(' · 本快照共收录 {unique} 个项目', {unique: int(cov.unique)}) : '');
+  $('showAllBtn').textContent = tf('显示全部 {n} 个', {n: total});
 }
 function render(resetVisible){
   ensureFullCatalogue();
@@ -424,26 +454,24 @@ function render(resetVisible){
   if(state.view === 'tags') renderTagPanel();
   renderFilterbar();
   const arr = filtered();
-  const sortText = ($('sort').selectedOptions[0] || {}).text || '默认';
+  const sortText = ($('sort').selectedOptions[0] || {}).text || t('默认');
   const cov = DATA.coverage || {};
   const shown = arr.slice(0, state.visible);
-  $('resultInfo').innerHTML = EN()
-    ? '<b>'+esc(t(VIEWNAME[state.view]))+'</b> · <b>'+arr.length+'</b> projects'
-      + (shown.length < arr.length ? ' · showing <b>'+shown.length+'</b>' : ' · all shown')
-      + ' · sort: <b>'+esc(sortText)+'</b>'
-      + (state.cat !== 'all' ? ' · category <b>'+esc(catName(state.cat))+'</b>' : '')
-      + (cov.unique ? ' · snapshot covers '+int(cov.unique) : '')
-      + (loadingFull ? ' · loading the full catalogue…' : '')
-    : '<b>'+esc(VIEWNAME[state.view])+'</b> · 共 <b>'+arr.length+'</b> 个项目'
-      + (shown.length < arr.length ? '，已显示 <b>'+shown.length+'</b> 个' : '，已全部显示')
-      + ' · 排序：<b>'+esc(sortText)+'</b>'
-      + (state.cat !== 'all' ? ' · 分类 <b>'+esc(catName(state.cat))+'</b>' : '')
-      + (cov.unique ? ' · 快照收录 '+int(cov.unique)+' 个' : '')
-      + (loadingFull ? ' · 正在加载完整目录…' : '');
+  $('resultInfo').innerHTML = tf('<b>{view}</b> · 共 <b>{total}</b> 个项目{shown} · 排序：<b>{sort}</b>{category}{coverage}{loading}', {
+    view: esc(t(VIEWNAME[state.view])),
+    total: arr.length,
+    shown: shown.length < arr.length
+      ? tf('，已显示 <b>{shown}</b> 个', {shown: shown.length})
+      : t('，已全部显示'),
+    sort: esc(sortText),
+    category: state.cat !== 'all' ? tf(' · 分类 <b>{category}</b>', {category: esc(catName(state.cat))}) : '',
+    coverage: cov.unique ? tf(' · 快照收录 {n} 个', {n: int(cov.unique)}) : '',
+    loading: loadingFull ? t(' · 正在加载完整目录…') : ''
+  });
   if(state.view === 'tags' && !state.tag){
-    $('list').innerHTML = '<div class="empty"><p class="empty__title">从标签出发，找目录之外的项目</p>'
-      + '<p class="empty__body">点任意项目卡片上的 #标签，或在上方标签云里选一个；也可以直接输入标签，例如 rss、self-hosted、cli。</p>'
-      + '<div class="empty__actions"><button class="btn btn--ghost btn--sm" type="button" data-act="showcloud">查看全部标签</button></div></div>';
+    $('list').innerHTML = '<div class="empty"><p class="empty__title">'+esc(t('从标签出发，找目录之外的项目'))+'</p>'
+      + '<p class="empty__body">'+esc(t('点任意项目卡片上的 #标签，或在上方标签云里选一个；也可以直接输入标签，例如 rss、self-hosted、cli。'))+'</p>'
+      + '<div class="empty__actions"><button class="btn btn--ghost btn--sm" type="button" data-act="showcloud">'+esc(t('查看全部标签'))+'</button></div></div>';
     $('loadmore').hidden = true;
     return;
   }
@@ -492,6 +520,7 @@ function setupSentinel(){
 
 /* ---------- project detail sheet (dialog, keyboard reachable) ---------- */
 let detailReturn = null;
+let detailName = null;
 function findRowEverywhere(name){
   const local = ALLROWS.find(x => x.n === name);
   if(local) return local;
@@ -519,7 +548,7 @@ function detailHtml(r){
   if(r.p) stats.push([t('最近更新'), esc(r.p)]);
   if(typeof r.n30 === 'number') stats.push([t('近 30 天净增长'), (r.n30 >= 0 ? '+' : '') + int(r.n30)]);
   const gains = momentumBits(r);
-  const age = r.age ? '<span class="badge badge--age">'+(EN() ? 'created ' : '创建 ')+r.age+(EN() ? ' days ago' : ' 天')+'</span>' : '';
+  const age = r.age ? '<span class="badge badge--age">'+esc(tf('创建 {age} 天', {age: r.age}))+'</span>' : '';
   const catChips = catsOf(r).map(c => '<button class="chip chip--cat" type="button" data-cat="'+esc(c)+'">'+esc(catName(c))+'</button>').join('');
   const tagChips = (r.t || []).map(tt => '<button class="chip" type="button" data-tag="'+esc(tt)+'">#'+esc(tt)+'</button>').join('');
   return '<a class="detail__link" href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(r.n)+'<span aria-hidden="true"> ↗</span></a>'
@@ -534,6 +563,7 @@ function openDetail(name){
   const r = findRowEverywhere(name);
   if(!r) return;
   detailReturn = document.activeElement;
+  detailName = name;
   $('detailBody').innerHTML = detailHtml(r);
   $('detailTitle').textContent = r.n;
   $('detail').hidden = false;
@@ -551,6 +581,8 @@ function openDetail(name){
 function closeDetail(){
   if($('detail').hidden) return;
   $('detail').hidden = true;
+  detailName = null;
+  $('detailTitle').textContent = t('项目详情');
   if(detailReturn && detailReturn.focus) detailReturn.focus({preventScroll:true});
   detailReturn = null;
 }
@@ -561,13 +593,15 @@ function renderTagPanel(){
   const kw = ($('cloudFilter').value || '').trim().toLowerCase();
   const list = (DATA.topics||[]).filter(x => !kw || x.t.indexOf(kw) >= 0).slice(0,60);
   const max = list.length ? list[0].n : 1;
-  $('cloud').innerHTML = '<p class="cloud__hint">标签云 · 来自快照内 '+(DATA.topics||[]).length+' 个标签'
-    + (kw ? '（按「'+esc(kw)+'」过滤）' : '') + '，点击即搜索</p>'
+  $('cloud').innerHTML = '<p class="cloud__hint">'+esc(tf('标签云 · 来自快照内 {n} 个标签{filter}，点击即搜索', {
+      n: (DATA.topics||[]).length,
+      filter: kw ? tf('（按「{kw}」过滤）', {kw: esc(kw)}) : ''
+    }))+'</p>'
     + (list.length ? list.map(x => {
         const size = (11.5 + 3 * Math.sqrt(x.n / max)).toFixed(1);
         return '<button type="button" data-tag="'+esc(x.t)+'" style="font-size:'+size+'px" aria-pressed="'+(state.tag===x.t)+'">#'
           + esc(x.t) + ' <span>'+x.n+'</span></button>';
-      }).join('') : '<p class="cloud__hint">没有匹配的标签，可以直接回车按输入的词搜索 GitHub。</p>');
+      }).join('') : '<p class="cloud__hint">'+esc(t('没有匹配的标签，可以直接回车按输入的词搜索 GitHub。'))+'</p>');
   $('cloud').querySelectorAll('[data-tag]').forEach(el => el.onclick = () => openTag(el.dataset.tag));
 
   const counts = {};
@@ -577,7 +611,7 @@ function renderTagPanel(){
   }));
   const rel = Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0,16);
   $('related').innerHTML = rel.length
-    ? '<span class="related__label">相关标签</span>' + rel.map(([t,n]) => '<button class="chip" type="button" data-tag="'+esc(t)+'">#'+esc(t)+' '+n+'</button>').join('')
+    ? '<span class="related__label">'+esc(t('相关标签'))+'</span>' + rel.map(([t,n]) => '<button class="chip" type="button" data-tag="'+esc(t)+'">#'+esc(t)+' '+n+'</button>').join('')
     : '';
   $('related').querySelectorAll('[data-tag]').forEach(el => el.onclick = () => openTag(el.dataset.tag));
 
@@ -622,7 +656,7 @@ async function onlineSearch(silent, page){
     + '&sort=' + apiSort + '&order=desc&per_page=' + ONLINE_PAGE_SIZE + '&page=' + p;
   state.busy = true;
   if(!silent){
-    state.onlineStatus = '正在向 GitHub 查询更多「'+state.tag+'」项目…';
+    state.onlineStatus = tf('正在向 GitHub 查询更多「{tag}」项目…', {tag: state.tag});
     state.onlineClass = 'info'; renderTagPanel();
   }
   try{
@@ -633,8 +667,10 @@ async function onlineSearch(silent, page){
       let why = 'HTTP ' + res.status;
       if(res.status === 403 || res.status === 429){
         const reset = res.headers.get('X-RateLimit-Reset');
-        const when = reset ? new Date(Number(reset)*1000).toLocaleTimeString('zh-CN') : '稍后';
-        why += ' · 触发匿名限流（约 10 次/分钟），约 '+when+' 恢复，稍后重试即可';
+        const when = reset
+          ? new Date(Number(reset)*1000).toLocaleTimeString(EN() ? 'en-US' : 'zh-CN', EN() ? {hour:'2-digit', minute:'2-digit'} : undefined)
+          : t('稍后');
+        why += tf(' · 触发匿名限流（约 10 次/分钟），约 {when} 恢复，稍后重试即可', {when});
       }
       throw new Error(why);
     }
@@ -650,13 +686,15 @@ async function onlineSearch(silent, page){
     state.onlinePage = p;
     state.hasMoreOnline = rows.length === ONLINE_PAGE_SIZE && p < ONLINE_MAX_PAGES;
     const fresh = state.onlineRows.filter(r => !ALLROWS.some(a => a.n === r.n)).length;
-    state.onlineStatus = 'GitHub 返回累计 '+state.onlineRows.length+' 个项目，其中 '+fresh
-      + ' 个是快照之外的项目' + (remain ? ' · 本次剩余配额 '+remain : '')
-      + (state.hasMoreOnline ? ' · 可继续加载下一页' : ' · 已到本次查询上限');
+    state.onlineStatus = tf('GitHub 返回累计 {total} 个项目，其中 {fresh} 个是快照之外的项目', {
+        total: state.onlineRows.length, fresh
+      })
+      + (remain ? tf(' · 本次剩余配额 {remaining}', {remaining: remain}) : '')
+      + (state.hasMoreOnline ? t(' · 可继续加载下一页') : t(' · 已到本次查询上限'));
     state.onlineClass = 'info';
   }catch(e){
     if(e.name === 'AbortError' || seq !== searchSeq) return;
-    state.onlineStatus = '在线查询失败：' + e.message + '；快照内的结果仍可正常浏览。';
+    state.onlineStatus = tf('在线查询失败：{error}；快照内的结果仍可正常浏览。', {error: e.message});
     state.onlineClass = 'err';
     if (window.STASCOPE_REPORT) window.STASCOPE_REPORT('tag-api-error', {tag: state.tag, message: e.message});
   }finally{
@@ -694,7 +732,7 @@ function switchView(v){
   syncChrome(); buildSub(); buildSort(); buildLangs(); buildRail(); render();
   const carried = activeFilters().filter(x => x.k !== 'cat').length;
   if(carried && filtered().length < 20){
-    $('onlineMsg').textContent = '上一视角的筛选条件仍生效，结果较少；点上方筛选标签或「清空全部」可放宽';
+    $('onlineMsg').textContent = t('上一视角的筛选条件仍生效，结果较少；点上方筛选标签或「清空全部」可放宽');
   }
 }
 function showView(v, scroll){
@@ -711,21 +749,21 @@ async function refreshCatalogue(){
   const url = 'https://api.github.com/search/repositories?q=' + encodeURIComponent(cat.q)
     + '&sort=stars&order=desc&per_page=' + ONLINE_PAGE_SIZE;
   const btn = $('refreshBtn'); btn.disabled = true;
-  $('onlineMsg').textContent = '正在从 GitHub 查询「'+cat.name+'」…';
+  $('onlineMsg').textContent = tf('正在从 GitHub 查询「{category}」…', {category: catName(cat.id)});
   try{
     const res = await fetch(url, {headers:{'Accept':'application/vnd.github+json'}});
-    if(!res.ok) throw new Error('HTTP '+res.status+(res.status===403 ? '（匿名限流约 10 次/分钟，稍后再试）' : ''));
+    if(!res.ok) throw new Error('HTTP '+res.status+(res.status===403 ? t('（匿名限流约 10 次/分钟，稍后再试）') : ''));
     const d = await res.json();
     state.refreshRows = (d.items||[]).filter(x => x && x.full_name)
       .map(x => Object.assign(normalizeOnline(x), {_src:'online'}));
-    $('onlineMsg').textContent = '已在线补充 '+state.refreshRows.length+' 个项目，仅本次会话有效，切换视角即清除';
+    $('onlineMsg').textContent = tf('已在线补充 {n} 个项目，仅本次会话有效，切换视角即清除', {n: state.refreshRows.length});
     buildLangs(); buildRail(); render();
-  }catch(e){ $('onlineMsg').textContent = '在线补充失败：'+e.message+'，内嵌快照不受影响。'; }
+  }catch(e){ $('onlineMsg').textContent = tf('在线补充失败：{error}，内嵌快照不受影响。', {error: e.message}); }
   finally{ btn.disabled = false; }
 }
 function openDataAction(){
   if(state.view === 'tags'){
-    if(state.tag) onlineSearch(); else $('onlineMsg').textContent = '先选一个标签再查询。';
+    if(state.tag) onlineSearch(); else $('onlineMsg').textContent = t('先选一个标签再查询。');
     return;
   }
   if(state.view === 'total'){ refreshCatalogue(); return; }
@@ -736,9 +774,9 @@ async function copyLink(){
   writeUrl();
   try{
     await navigator.clipboard.writeText(location.href);
-    $('onlineMsg').textContent = '链接已复制，可直接分享这个视图';
+    $('onlineMsg').textContent = t('链接已复制，可直接分享这个视图');
   }catch(e){
-    $('onlineMsg').textContent = '当前环境不支持自动复制，地址栏里的链接已包含视图参数';
+    $('onlineMsg').textContent = t('当前环境不支持自动复制，地址栏里的链接已包含视图参数');
   }
 }
 
@@ -749,7 +787,9 @@ function applyTheme(t){
   const meta = document.querySelector('meta[name="color-scheme"]');
   if(meta) meta.content = t === 'dark' ? 'dark' : 'light';
   $('themeToggle').textContent = t === 'dark' ? '◐' : '◑';
-  $('themeToggle').setAttribute('aria-label', t === 'dark' ? '切换到浅色主题' : '切换到深色主题');
+  const themeLabel = window.t(t === 'dark' ? '切换到浅色主题' : '切换到深色主题');
+  $('themeToggle').setAttribute('aria-label', themeLabel);
+  $('themeToggle').setAttribute('title', themeLabel);
   try{ localStorage.setItem('starscope-theme', t); }catch(e){}
 }
 function setupTheme(){
@@ -791,14 +831,17 @@ const EDITORIAL_SEL = [
   '#legal .section-head h2', '#legal .section-head p',
   '#legal .card h3', '#legal .card p:not(.card__index):not([data-i18n]):not(#legalCoverage)',
   '.site-footer h4', '.site-footer a', '.site-footer p.text-muted',
-  '#detailTitle'
+  'label[for="tagInput"]', 'label[for="tagMode"]'
 ];
 function applyLangChrome(){
-  document.documentElement.lang = EN() ? 'en' : 'zh-CN';
+  const en = EN();
+  document.documentElement.lang = en ? 'en' : 'zh-CN';
   const btn = $('langToggle');
   if(btn){
-    btn.textContent = EN() ? '中' : 'EN';
-    btn.setAttribute('aria-label', EN() ? '切换到中文 / Switch to Chinese' : '切换语言 / Switch language');
+    btn.textContent = en ? '中' : 'EN';
+    const label = t(en ? '切换到中文 / Switch to Chinese' : '切换语言 / Switch language');
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
   }
   document.querySelectorAll('#tabs [role="tab"]').forEach(b => {
     const node = b.childNodes[0];
@@ -820,36 +863,157 @@ function applyLangChrome(){
   document.querySelectorAll('.nav__links a, .mobile-menu a').forEach(a => tplT(a));
   document.querySelectorAll('.hero__proof > span').forEach(s => tplTextNode(s));
   EDITORIAL_SEL.forEach(sel => document.querySelectorAll(sel).forEach(el => tplT(el)));
-  ['findMore', 'loadmoreBtn', 'tagGo', 'moreOnlineBtn', 'navTags', 'heroExplore',
-   'heroRising', 'copyLinkBtn', 'ctaTags', 'detailTitle'].forEach(id => {
+  ['findMore', 'loadmoreBtn', 'tagGo', 'moreOnlineBtn', 'navTags', 'refreshBtn', 'heroExplore',
+   'heroRising', 'copyLinkBtn', 'ctaTags', 'favExport', 'favClear'].forEach(id => {
     const el = $(id);
-    if(el && el.tagName === 'BUTTON' && id !== 'detailClose') tplT(el);
+    if(el) tplT(el);
   });
-  const ph = (id, zh, en) => { const el = $(id); if(el) el.setAttribute('placeholder', EN() ? en : zh); };
-  ph('tagInput', '输入标签，如 rss、self-hosted、cli…', 'Type a tag, e.g. rss, self-hosted, cli…');
-  ph('cloudFilter', '例如 rust', 'e.g. rust');
+  const ph = (id, key) => { const el = $(id); if(el) el.setAttribute('placeholder', t(key)); };
+  ph('tagInput', '输入标签，如 rss、self-hosted、cli…');
+  ph('cloudFilter', '例如 rust');
+  const aria = (sel, key) => document.querySelectorAll(sel).forEach(el => {
+    const label = t(key);
+    el.setAttribute('aria-label', label);
+  });
+  aria('.nav__brand', 'Starscope 首页');
+  aria('.nav__links', '主导航');
+  aria('#heroBarcode', '今日新增星标最高的 24 个项目对比条形图');
+  aria('.kpis', '数据规模');
+  aria('#rail', '分类与热门标签');
+  aria('#tabs', '目录视角');
+  aria('#filterbar', '当前生效的筛选条件');
+  const ctaSection = document.querySelector('.cta-band') && document.querySelector('.cta-band').closest('section');
+  if(ctaSection){
+    const ctaLabel = t('开始使用');
+    ctaSection.setAttribute('aria-label', ctaLabel);
+    if(ctaSection.hasAttribute('title')) ctaSection.setAttribute('title', ctaLabel);
+  }
+  document.querySelectorAll('.status-pill').forEach(el => el.setAttribute('title', t('数据快照时间')));
+  const themeBtn = $('themeToggle');
+  if(themeBtn){
+    const themeLabel = t(document.documentElement.dataset.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题');
+    themeBtn.setAttribute('aria-label', themeLabel);
+    themeBtn.setAttribute('title', themeLabel);
+  }
+  const navToggle = $('navToggle');
+  if(navToggle) navToggle.setAttribute('aria-label', t($('navMenu') && $('navMenu').dataset.open === 'true' ? '关闭菜单' : '打开菜单'));
   const dc = $('detailClose');
-  if(dc) dc.setAttribute('aria-label', t('关闭详情（Esc）'));
+  if(dc){
+    const closeLabel = t('关闭详情（Esc）');
+    dc.setAttribute('aria-label', closeLabel);
+    dc.setAttribute('title', closeLabel);
+  }
+  const dt = $('detailTitle');
+  if(dt) dt.textContent = detailName || t('项目详情');
   /* Rich editorial blocks (data-i18n), then refresh the JS-generated hero
    * strings — applyStatic rebuilds nodes such as #caveatCount. */
   if(window.STASCOPE_I18N && window.STASCOPE_I18N.applyStatic) window.STASCOPE_I18N.applyStatic();
   updateHeroDynamic();
+  /* Legacy in-page set() callers can still switch a free preview without a
+   * reload. Re-render an open details sheet in the new language, keeping the
+   * element that should regain focus when it closes. */
+  if(detailName && $('detail') && !$('detail').hidden){
+    const returnFocus = detailReturn;
+    openDetail(detailName);
+    detailReturn = returnFocus;
+  }
+  localizeToasts();
+}
+/* URL mirror for the two build-time language roots. English lives under
+ * /en/ (root index at /en/), every other path keeps its shape. The explicit
+ * ?lang= target lets the edge middleware record an override cookie before
+ * redirecting, so a deliberate switch beats geo/Accept-Language defaults. */
+function mirrorPath(pathname, targetLang){
+  const p = pathname || '/';
+  if(targetLang === 'en'){
+    if(p === '/en' || p.indexOf('/en/') === 0) return p;
+    if(p === '/' || p === '/index.html') return '/en/';
+    return '/en' + (p.charAt(0) === '/' ? p : '/' + p);
+  }
+  if(p === '/en' || p === '/en/' || p === '/en/index.html') return '/';
+  if(p.indexOf('/en/') === 0) return p.slice(3);
+  return p;
+}
+function mirrorUrl(targetLang){
+  const next = new URLSearchParams(location.search);
+  next.delete('lang');
+  next.set('lang', targetLang);
+  return mirrorPath(location.pathname, targetLang) + '?' + next.toString() + location.hash;
 }
 function setupLang(){
   applyLangChrome();
   const btn = $('langToggle');
   if(btn) btn.onclick = () => {
-    window.STASCOPE_I18N.set(EN() ? 'zh' : 'en');
-    applyLangChrome();
-    syncChrome(); buildSub(); buildSort(); buildLangs(); buildRail(); render(); renderFavChrome();
+    const targetLang = EN() ? 'zh' : 'en';
+    window.location.assign(mirrorUrl(targetLang));
   };
+}
+/* monitor.js is a separate closure and emits its toasts in Chinese. Wrap its
+ * live DOM output (host label, message text, close label) without touching
+ * that file: the observer catches future errors/promises/chunk failures,
+ * while localizeToasts() updates a toast that is already on screen when a
+ * legacy in-page language switch happens. */
+const MONITOR_ERR_RE = /^页面遇到一个问题：([\s\S]*)（已记录，不影响其余功能）$/;
+function localizeMonitorMessage(msg){
+  if(!EN() || typeof msg !== 'string') return msg;
+  const m = MONITOR_ERR_RE.exec(msg);
+  if(m) return tf('页面遇到一个问题：{error}（已记录，不影响其余功能）', {error: t(m[1])});
+  return t(msg);
+}
+function localizeToastHost(host){
+  if(!host) return;
+  const hostLabel = t('提示与错误');
+  if(host.getAttribute('aria-label') !== hostLabel) host.setAttribute('aria-label', hostLabel);
+  host.querySelectorAll('.toast__msg').forEach(span => {
+    if(EN()){
+      if(span.dataset.i18nZh === undefined){
+        const raw = span.textContent;
+        const translated = localizeMonitorMessage(raw);
+        if(translated !== raw){
+          span.dataset.i18nZh = raw;
+          span.textContent = translated;
+        }
+      }
+    }else if(span.dataset.i18nZh !== undefined){
+      if(span.textContent !== span.dataset.i18nZh) span.textContent = span.dataset.i18nZh;
+      delete span.dataset.i18nZh;
+    }
+  });
+  const closeLabel = t('关闭提示');
+  host.querySelectorAll('.toast__close').forEach(b => {
+    if(b.getAttribute('aria-label') !== closeLabel) b.setAttribute('aria-label', closeLabel);
+  });
+}
+function localizeToasts(){
+  const host = $('toastHost');
+  if(host) localizeToastHost(host);
+}
+function setupMonitorI18n(){
+  const attach = host => {
+    if(!host || host.__starscopeI18n) return;
+    host.__starscopeI18n = true;
+    localizeToastHost(host);
+    if(typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(() => localizeToastHost(host));
+    observer.observe(host, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['aria-label']});
+  };
+  const existing = $('toastHost');
+  if(existing) attach(existing);
+  if(typeof MutationObserver === 'undefined' || !document.body) return;
+  /* The host itself is created lazily on the first monitor toast. Watch only
+   * direct body children until it appears, then observe that subtree only. */
+  const bodyObserver = new MutationObserver(() => {
+    const host = $('toastHost');
+    if(host && !host.__starscopeI18n) attach(host);
+  });
+  bodyObserver.observe(document.body, {childList:true});
 }
 function setupMenu(){
   const toggle = $('navToggle'), menu = $('navMenu');
   const setOpen = open => {
     menu.dataset.open = String(open);
     toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', open ? '关闭菜单' : '打开菜单');
+    toggle.setAttribute('aria-label', t(open ? '关闭菜单' : '打开菜单'));
   };
   toggle.onclick = () => setOpen(menu.dataset.open !== 'true');
   menu.querySelectorAll('a').forEach(a => a.onclick = () => setOpen(false));
@@ -878,27 +1042,20 @@ function setupHero(){
 /* JS-generated hero/legal strings, separated so a language switch can
  * re-run them after applyStatic() rebuilds their nodes. */
 function updateHeroDynamic(){
-  $('snapshotStatus').textContent = t('快照 ') + DATA.generated;
+  $('snapshotStatus').textContent = tf('快照 {time}', {time: DATA.generated});
   const gains = (DATA.trending.daily||[]).slice(0,24).map(r => r.gain);
   const peak = Math.max.apply(null, gains.concat([1]));
-  $('heroPeak').textContent = EN()
-    ? 'peak +' + int(peak) + ' / today'
-    : '峰值 +' + int(peak) + ' / 今日';
+  $('heroPeak').textContent = tf('峰值 +{n} / 今日', {n: int(peak)});
   const cov = DATA.coverage || {};
   const unique = cov.unique || ALLROWS.length;
   if($('caveatCount')) $('caveatCount').textContent = int(unique);
   if($('legalCoverage')){
-    if(EN()){
-      $('legalCoverage').textContent =
-        'Catalogue and new-repo data come from the GitHub Search API; momentum data from GitHub Trending (daily / weekly / monthly star gains). '
-        + 'Snapshot generated ' + DATA.generated + ' (Beijing time), covering ' + int(unique) + ' unique repos; '
-        + 'at most ' + int(cov.perCategory || 200) + ' per category, official search caps at ' + int(cov.searchCap || 1000) + ' results per query.';
-    }else{
-      $('legalCoverage').textContent =
-        '累计与新星数据来自 GitHub Search API，涨势数据来自 GitHub Trending 页面的日 / 周 / 月新增星标。'
-        + '本次快照 ' + DATA.generated + '（北京时间）生成，共收录 ' + int(unique) + ' 个去重项目；'
-        + '每类最多收录 ' + int(cov.perCategory || 200) + ' 条，官方单次查询上限 ' + int(cov.searchCap || 1000) + ' 条结果。';
-    }
+    $('legalCoverage').textContent = tf('累计与新星数据来自 GitHub Search API，涨势数据来自 GitHub Trending 页面的日 / 周 / 月新增星标。本次快照 {time}（北京时间）生成，共收录 {unique} 个去重项目；每类最多收录 {perCategory} 条，官方单次查询上限 {searchCap} 条结果。', {
+      time: DATA.generated,
+      unique: int(unique),
+      perCategory: int(cov.perCategory || 200),
+      searchCap: int(cov.searchCap || 1000)
+    });
   }
 }
 function readUrl(){
@@ -1010,16 +1167,18 @@ $('favToggle').onclick = () => {
 $('favExport').onclick = async () => {
   try{
     await navigator.clipboard.writeText(FAVS.map(n => 'https://github.com/' + n).join('\n'));
-    $('onlineMsg').textContent = '已复制 ' + FAVS.length + ' 个收藏项目的链接';
+    $('onlineMsg').textContent = tf('已复制 {n} 个收藏项目的链接', {n: FAVS.length});
   }catch(e){
-    $('onlineMsg').textContent = '当前环境不支持自动复制；收藏已保存在本浏览器 localStorage';
+    $('onlineMsg').textContent = t('当前环境不支持自动复制；收藏已保存在本浏览器 localStorage');
   }
 };
 $('favClear').onclick = () => {
-  if(!window.confirm('确定清空全部 ' + FAVS.length + ' 个收藏？此操作不可撤销。')) return;
+  if(!window.confirm(tf('确定清空全部 {n} 个收藏？此操作不可撤销。', {n: FAVS.length}))) return;
   FAVS = []; saveFavs();
   document.querySelectorAll('#list [data-fav]').forEach(b => {
     b.classList.remove('is-on'); b.setAttribute('aria-pressed', 'false'); b.textContent = '☆';
+    b.setAttribute('aria-label', t('收藏 ') + b.dataset.fav);
+    b.setAttribute('title', t('收藏该项目'));
   });
   renderFavChrome(); render();
 };
@@ -1076,17 +1235,14 @@ window.addEventListener('popstate', applyUrl);
 
 /* ---------- boot ---------- */
 readUrl();
-// The English landing page deep-links here with ?lang=en so crawlers get a
-// static English page while visitors still land in the translated app.
-const bootLang = new URLSearchParams(location.search).get('lang');
-if((bootLang === 'en' || bootLang === 'zh') && window.STASCOPE_I18N){
-  window.STASCOPE_I18N.set(bootLang);
-}
+/* Locale is already resolved by i18n.js: data-locale > ?lang > storage > zh.
+ * Do not call set() here — /en/ must stay English even if localStorage says zh. */
 setupTheme();
 setupLang();
 setupMenu();
 setupHeader();
 setupHero();
+setupMonitorI18n();
 setupShortcuts();
 setupSentinel();
 $('tagInput').value = state.tag;

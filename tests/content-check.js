@@ -82,7 +82,9 @@ check(publicRepos.every(r => r.n && r.s >= 0 && r.ct !== undefined), 'screened r
 for (const f of htmlFiles) {
   const html = fs.readFileSync(f, 'utf8');
   const rel = relSite(f);
-  const editorial = !['404.html', 'index.html', 'privacy.html'].includes(rel);
+  // The home routes (/ and /en/) are JS applications whose static template
+  // intentionally uses the visitor's saved theme; editorial pages are static.
+  const editorial = !['404.html', 'index.html', 'privacy.html', 'en/index.html'].includes(rel);
   if (editorial) {
     check(!/\{(?:esc|name|stars|lang|repo|iso|issue|tag)\b/.test(html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '')),
       `${rel}: no leaked f-string expressions`);
@@ -180,8 +182,57 @@ for (const [name] of curated) check(locs.includes('/p/' + name.toLowerCase() + '
 for (const slug of uniqueSlugs) check(locs.includes('/tags/' + slug + '/'), `sitemap lists topic: ${slug}`);
 check(locs.length >= 1 + 1 + 1 + 1 + uniqueSlugs.length + 1 + frozen.length + curated.length, `sitemap covers all published families (${locs.length} URLs)`);
 const en = read('site/en/index.html');
-check(/<html lang="en"/.test(en) && /hreflang="zh-CN"/.test(en) && /hreflang="x-default"/.test(en), 'English landing is English with alternates');
-check(en.includes('Frozen weekly issues') || en.includes('weekly reports'), 'English landing explains the on-site weekly archive');
+check(/<html lang="en"[^>]*data-locale="en"/.test(en) && /<title>Starscope · GitHub project radar<\/title>/.test(en), 'English radar ships with English document metadata');
+check(new RegExp('rel="canonical" href="https://starscope\\.top/en/"').test(en)
+  && /hreflang="zh-CN" href="https:\/\/starscope\.top\/"/.test(en)
+  && /hreflang="en" href="https:\/\/starscope\.top\/en\/"/.test(en)
+  && /hreflang="x-default" href="https:\/\/starscope\.top\/en\/"/.test(en), 'English radar alternates point to the correct pair');
+check(/src="\/assets\/i18n\.[a-f0-9]{10}\.js"/.test(en) && /src="\/assets\/app\.[a-f0-9]{10}\.js"/.test(en)
+  && /src="\/data\/[a-f0-9]{12}\/snapshot\.js"/.test(en) && /property="og:locale" content="en_US"/.test(en),
+  'English radar loads the same fingerprinted runtime and data using root-absolute URLs');
+check(en.includes('name="starscope-data-base" content="/' + dataBase + '"')
+  && read('src/app.js').includes('/^\\/?data\\/[a-f0-9]{12}\\/$/'),
+  'English radar lazy-loaded shards resolve from the site root, not beneath /en/');
+const about = read('site/en/about/index.html');
+check(/rel="canonical" href="https:\/\/starscope\.top\/en\/about\/"/.test(about)
+  && !/rel="alternate" hreflang=/.test(about.match(/<head>[\s\S]*?<\/head>/)[0]) && /href="\/\?lang=zh"/.test(about)
+  && /href="\/en\/catalogue"/.test(about) && /href="\/en\/weekly\/"/.test(about), 'English about page links only to English mirrors and has no false translation alternate');
+const enCatalogue = read('site/en/catalogue/index.html');
+check(/<html lang="en"/.test(enCatalogue) && /The most-starred GitHub projects/.test(enCatalogue)
+  && /href="\/en\/\?view=total&amp;cat=ai"/.test(enCatalogue)
+  && /hreflang="zh-CN" href="https:\/\/starscope\.top\/catalogue"/.test(enCatalogue)
+  && !/>[^<]*(?:查看|项目导读|筛选)[^<]*</.test(enCatalogue.replace(/lang="zh-CN"[\s\S]*?<\/[^>]+>/g, '')), 'English Top 100 directory is English and links to the English radar');
+check(/href="\/en\/p\//.test(enCatalogue) && /Editor’s guide/.test(enCatalogue), 'English catalogue links English project guides');
+const enWeekly = read('site/en/weekly/2026-W52/index.html');
+check(/<html lang="en"/.test(enWeekly) && /Starscope Weekly · Week 52, 2026/.test(enWeekly)
+  && /class="sp-board-row"/.test(enWeekly) && /href="\/en\/rss\.xml"/.test(enWeekly)
+  && /href="\/en\/weekly\/"/.test(enWeekly), 'English weekly report is built in English with archive and RSS links');
+const enRss = read('site/en/rss.xml');
+check(enRss.includes('<language>en</language>') && enRss.includes('<link>https://starscope.top/en/weekly/2026-W52/</link>')
+  && enRss.includes('<guid isPermaLink="true">https://starscope.top/en/weekly/2026-W52/</guid>')
+  && !/<title>[^<]*[\u4e00-\u9fff]/.test(enRss), 'English RSS has its own language, titles and on-site links');
+for (const name of Object.keys(curation.projects)) {
+  const g = read('site/en/p/' + name.toLowerCase() + '/index.html');
+  const n = JSON.parse(read('curation_en.json'))[name];
+  check(/<html lang="en"/.test(g) && /PROJECT GUIDE/.test(g) && g.includes(n.summary.slice(0, 36))
+    && /hreflang="zh-CN" href="https:\/\/starscope\.top\/p\//.test(g) && /href="\/en\/rss\.xml"/.test(g),
+    `${name}: English guide is real English content with mirrored alternates and RSS`);
+}
+for (const slug of uniqueSlugs) {
+  check(fs.existsSync(site('en/tags/' + slug + '/index.html'))
+    && fs.readFileSync(site('en/tags/' + slug + '/index.html'), 'utf8').includes('href="https://starscope.top/en/tags/' + slug + '/"'),
+    `English topic mirror exists: ${slug}`);
+}
+for (const loc of locs.filter(x => x.startsWith('/en/'))) {
+  const rel = loc.slice(1).replace(/\/$/, '/index.html');
+  const candidate = /\.[a-z]+$/.test(rel) ? rel : rel.endsWith('/index.html') ? rel : rel + '/index.html';
+  check(fs.existsSync(site(candidate)), `sitemap English URL has a built page: ${loc}`);
+}
+check(locs.includes('/en/catalogue') && locs.includes('/en/tags/') && locs.includes('/en/weekly/2026-W52/')
+  && locs.includes('/en/p/' + Object.keys(curation.projects)[0].toLowerCase() + '/'), 'sitemap lists the English directory, topics, weekly issue and guides');
+const enPrivacy = read('site/en/privacy.html');
+check(/<html lang="en"/.test(enPrivacy) && /Privacy Policy/.test(enPrivacy) && /35 days/.test(enPrivacy)
+  && !/[\u4e00-\u9fff]{8}/.test(enPrivacy.replace(/<script[\s\S]*?<\/script>/g, '')), 'English privacy policy is complete and standalone');
 check(!/"\s*>\s*—\s*</.test(home), 'no em-dash placeholder in static homepage');
 
 console.log(`PASS (${ok.length})`);

@@ -164,7 +164,9 @@ function makeKV() {
   const html = '<!doctype html><html><head><script>var a=1;</script>'
     + '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1"></script>'
     + '</head><body><p>x</p></body></html>';
-  const ctxFor = (ct, body = html) => ({ next: async () => new Response(body, { headers: { 'content-type': ct } }) });
+  const ctxFor = (ct, body = html, request = new Request('https://starscope.top/en/')) => ({
+    request, next: async () => new Response(body, { headers: { 'content-type': ct } }),
+  });
   res = await mw.onRequest(ctxFor('text/html; charset=utf-8'));
   const csp = res.headers.get('content-security-policy') || '';
   const nonce = (csp.match(/'nonce-([0-9a-f]+)'/) || [])[1] || '';
@@ -188,6 +190,87 @@ function makeKV() {
     'non-HTML responses pass through untouched');
   check(fs.readFileSync(path.join(__dirname, '..', 'site', 'functions', '_middleware.js'), 'utf8') === mwSrc,
     'built site ships the same middleware');
+
+  // 16. Locale routing happens before HTML generation. Country is the primary
+  //     signal; explicit choice and Accept-Language cover the exceptions.
+  const route = async (pathAndQuery, headers = {}, method = 'GET') => {
+    let passed = false;
+    const request = new Request('https://starscope.top' + pathAndQuery, { method, headers });
+    const response = await mw.onRequest({
+      request,
+      next: async () => {
+        passed = true;
+        return new Response(method === 'HEAD' ? null : '<html><body>ok</body></html>', {
+          status: 200, headers: { 'content-type': 'text/html; charset=utf-8' },
+        });
+      },
+    });
+    return { response, passed };
+  };
+  let routed = await route('/', { 'cf-ipcountry': 'US' });
+  check(routed.response.status === 302 && routed.response.headers.get('location') === '/en/' && !routed.passed,
+    'United States visitor at / is redirected to English before rendering');
+  check(/private, no-store/.test(routed.response.headers.get('cache-control') || '')
+    && /cf-ipcountry/.test(routed.response.headers.get('vary') || ''),
+    'locale redirects are private and vary by country, language and cookie');
+  routed = await route('/?view=trending&cat=ai', { 'cf-ipcountry': 'DE' });
+  check(routed.response.headers.get('location') === '/en/?view=trending&cat=ai', 'English redirect preserves query parameters');
+  routed = await route('/catalogue?view=total&cat=ai', { 'cf-ipcountry': 'SG' });
+  check(routed.response.status === 302 && routed.response.headers.get('location') === '/en/catalogue?view=total&cat=ai',
+    'overseas visitors following a Chinese editorial link reach its English mirror');
+  for (const [source, target] of [['/en/tags/ai/', '/tags/ai/'], ['/en/weekly/2026-W52/', '/weekly/2026-W52/'],
+    ['/en/p/codecrafters-io/build-your-own-x/', '/p/codecrafters-io/build-your-own-x/'], ['/en/catalogue', '/catalogue'],
+    ['/en/privacy', '/privacy'], ['/en/about/', '/']]) {
+    routed = await route(source, { 'cf-ipcountry': 'CN', 'accept-language': 'en-US' });
+    check(routed.response.status === 302 && routed.response.headers.get('location') === target && !routed.passed,
+      `mainland visitor is routed from ${source} to ${target}`);
+  }
+  for (const country of ['HK', 'MO', 'TW']) {
+    routed = await route('/', { 'cf-ipcountry': country, 'accept-language': 'en-US' });
+    check(routed.response.status === 200 && routed.passed && routed.response.headers.get('content-security-policy'),
+      `${country} defaults to Chinese without a redirect loop`);
+  }
+  routed = await route('/', { 'cf-ipcountry': 'CN' });
+  check(routed.response.status === 200 && routed.passed && routed.response.headers.get('content-security-policy'),
+    'mainland visitor receives the Chinese application with CSP');
+  routed = await route('/tags/ai/', { 'cf-ipcountry': 'CN' });
+  check(routed.response.status === 200 && routed.passed, 'Chinese editorial pages stay on the Chinese edition in China');
+  routed = await route('/tags/ai/?view=total', { 'cf-ipcountry': 'FR' });
+  check(routed.response.status === 302 && routed.response.headers.get('location') === '/en/tags/ai/?view=total',
+    'overseas topic-page visitors get the English topic mirror');
+  routed = await route('/en/', { 'cf-ipcountry': 'US' });
+  check(routed.response.status === 200 && routed.passed, 'English visitors already on /en/ are not redirected again');
+  routed = await route('/', { 'cf-ipcountry': 'US', cookie: 'theme=dark; starscope_lang=zh; foo=1' });
+  check(routed.response.status === 200 && routed.passed, 'an explicit Chinese preference overrides a non-Chinese IP');
+  routed = await route('/', { 'cf-ipcountry': 'CN', cookie: 'starscope_lang=en' });
+  check(routed.response.status === 302 && routed.response.headers.get('location') === '/en/',
+    'an explicit English preference overrides a Chinese IP');
+  routed = await route('/?lang=zh&view=total', { 'cf-ipcountry': 'US' });
+  check(routed.response.status === 302 && routed.response.headers.get('location') === '/?view=total'
+    && /starscope_lang=zh; Path=\/; Max-Age=31536000; SameSite=Lax; Secure/.test(routed.response.headers.get('set-cookie') || ''),
+    'explicit Chinese choice sets a secure long-lived preference and removes lang');
+  routed = await route('/tags/ai/?lang=en&view=total', { 'cf-ipcountry': 'CN' });
+  check(routed.response.status === 302 && routed.response.headers.get('location') === '/en/tags/ai/?view=total'
+    && /starscope_lang=en;/.test(routed.response.headers.get('set-cookie') || ''),
+    'explicit English choice overrides Chinese IP and cookie, keeping other parameters');
+  routed = await route('/en/', { cookie: 'starscope_lang=zh' });
+  check(routed.response.status === 302 && routed.response.headers.get('location') === '/', 'saved Chinese preference routes English URL to its Chinese mirror');
+  routed = await route('/en/rss.xml', { 'cf-ipcountry': 'CN' });
+  check(routed.response.status === 200 && routed.passed, 'RSS files are served without locale redirects');
+  routed = await route('/robots.txt', { 'cf-ipcountry': 'US' });
+  check(routed.response.status === 200 && routed.passed, 'crawler files are served without locale redirects');
+  routed = await route('/', { 'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8' });
+  check(routed.response.status === 200 && routed.passed, 'without a country header a Chinese browser gets Chinese');
+  routed = await route('/', { 'accept-language': 'fr-FR,fr;q=0.9,en;q=0.8' });
+  check(routed.response.status === 302 && routed.response.headers.get('location') === '/en/', 'without a country header a non-Chinese browser gets English');
+  routed = await route('/', { 'accept-language': 'zh;q=0.4,en;q=0.9' });
+  check(routed.response.status === 302 && routed.response.headers.get('location') === '/en/', 'Accept-Language quality values are honoured');
+  routed = await route('/', { 'cf-ipcountry': 'XX', 'accept-language': 'zh-TW' });
+  check(routed.response.status === 200 && routed.passed, 'unknown country falls back to browser language');
+  routed = await route('/', { 'cf-ipcountry': 'US' }, 'POST');
+  check(routed.response.status === 200 && routed.passed, 'non-GET requests are never redirected by locale routing');
+  routed = await route('/', { 'cf-ipcountry': 'US' }, 'HEAD');
+  check(routed.response.status === 302 && routed.response.headers.get('location') === '/en/', 'HEAD requests follow the same locale redirect');
 
   console.log(failed ? `\nfunction-check: ${failed} FAILED, ${passed} passed` : `\nfunction-check: all ${passed} checks passed`);
   process.exit(failed ? 1 : 0);

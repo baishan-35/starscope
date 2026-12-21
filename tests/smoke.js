@@ -292,7 +292,7 @@ check(!/ghToken|GITHUB_TOKEN/.test(tpl) && !/Authorization/.test(app),
   'no credential input or auth header in the client');
 check(/popstate/.test(app) && /pushState/.test(app), 'browser back/forward restores views');
 check(/AbortController/.test(app) && /searchSeq/.test(app), 'tag queries cancel stale requests');
-check(app.includes(' 条">') && !/repo--r1/.test(app),
+check(/class="repo__rank" aria-label="'\+esc\(tf\('第 \{n\} 条'/.test(app) && !/repo--r1/.test(app),
   'rows are numbered as entries, not ranked places');
 check(/moreOnlineBtn/.test(tpl) && /ONLINE_MAX_PAGES/.test(app),
   'tag discovery can page through GitHub results');
@@ -322,8 +322,12 @@ check(/404/.test(read('site/404.html')) && /noindex/.test(read('site/404.html'))
   'a custom 404.html ships so unknown URLs get a real 404, not a soft-404 homepage');
 check(/property="og:image"/.test(site) && /hreflang="en"/.test(site),
   'homepage ships an og:image and an English hreflang alternate');
-check(/<html lang="en"/.test(read('site/en/index.html')) && /Open the live radar/.test(read('site/en/index.html')),
-  'a crawlable English landing page ships');
+const enHome = read('site/en/index.html');
+check(/<html lang="en"[^>]*data-locale="en"/.test(enHome) && /<title>Starscope · GitHub project radar<\/title>/.test(enHome)
+  && /rel="canonical" href="https:\/\/starscope\.top\/en\/"/.test(enHome)
+  && /hreflang="zh-CN" href="https:\/\/starscope\.top\/"/.test(enHome)
+  && /src="\/assets\/app\.[0-9a-f]+\.js"/.test(enHome),
+  'the English radar ships as an English-language document with its own canonical/hreflang and absolute assets');
 check(/class="sp-topics"[\s\S]*?<li>/.test(read('site/tags/index.html')),
   'the topic hub ships real tag links');
 check(read('site/sitemap.xml').includes('/en/') && read('site/sitemap.xml').includes('/tags/'),

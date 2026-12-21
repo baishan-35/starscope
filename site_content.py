@@ -66,8 +66,12 @@ def load_json(path, default):
 
 def load_curation(root):
     data = load_json(os.path.join(root, "curation.json"), {})
+    english = load_json(os.path.join(root, "curation_en.json"), {})
     projects = {}
     for name, note in (data.get("projects") or {}).items():
+        if isinstance(note, dict) and isinstance(english.get(name), dict):
+            note = dict(note)
+            note["en"] = english[name]
         projects[name.lower()] = note
     return {
         "projects": projects,
@@ -96,13 +100,22 @@ def is_sensitive(record):
 
 
 def layout(*, body, title, desc, path="/", css_href="/assets/pages.css", lang="zh-CN", site_url=SITE,
-           og_image=None, og_type="website", jsonld=None, adsense="", current="", published="", modified="", robots_ok=True):
+           og_image=None, og_type="website", jsonld=None, adsense="", current="", published="", modified="", robots_ok=True,
+           alternates=True, alternate_href=None):
     base = (site_url or "").rstrip("/")
     canonical = base + path if base else ""
     full_title = title if "Starscope" in title else f"{title} · Starscope"
     og_image = og_image or (base + "/assets/" + OG_IMAGE_NAME if base else "")
-    is_en = lang == "en"
+    is_en = lang.startswith("en")
     locale = "en_US" if is_en else "zh_CN"
+    # Every public editorial page has a real, crawlable counterpart in the other
+    # language. hreflang must point at that counterpart rather than at the root.
+    if is_en:
+        en_path = path
+        zh_path = alternate_href or ("/" if path == "/en/" else path[3:])
+    else:
+        zh_path = path
+        en_path = "/en/" if path == "/" else "/en" + path
     head = ['<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">',
             '<meta name="color-scheme" content="dark">', f"<title>{esc(full_title)}</title>",
             f'<meta name="description" content="{esc(desc)}">']
@@ -110,13 +123,15 @@ def layout(*, body, title, desc, path="/", css_href="/assets/pages.css", lang="z
         head.append('<meta name="robots" content="noindex, follow">')
     if canonical:
         head.append(f'<link rel="canonical" href="{esc(canonical)}">')
-        if is_en:
-            head.append(f'<link rel="alternate" hreflang="zh-CN" href="{esc(base + "/")}">')
-            head.append(f'<link rel="alternate" hreflang="en" href="{esc(canonical)}">')
-            head.append(f'<link rel="alternate" hreflang="x-default" href="{esc(base + "/")}">')
-        else:
-            head.append(f'<link rel="alternate" hreflang="{esc(lang)}" href="{esc(canonical)}">')
-        head.append(f'<link rel="alternate" type="application/rss+xml" title="Starscope 每周涨势观察" href="{esc(base + "/rss.xml")}">')
+        if alternates:
+            head.append(f'<link rel="alternate" hreflang="zh-CN" href="{esc(base + zh_path)}">')
+            head.append(f'<link rel="alternate" hreflang="en" href="{esc(base + en_path)}">')
+            # English is the fallback for visitors outside the Chinese-speaking
+            # world who do not send a recognisable Accept-Language header.
+            head.append(f'<link rel="alternate" hreflang="x-default" href="{esc(base + en_path)}">')
+        rss_title = "Starscope Weekly · Open-source momentum" if is_en else "Starscope 每周涨势观察"
+        rss_path = "/en/rss.xml" if is_en else "/rss.xml"
+        head.append(f'<link rel="alternate" type="application/rss+xml" title="{rss_title}" href="{esc(base + rss_path)}">')
     head += ['<meta property="og:site_name" content="Starscope">', f'<meta property="og:type" content="{esc(og_type)}">',
              f'<meta property="og:locale" content="{locale}">', f'<meta property="og:title" content="{esc(full_title)}">',
              f'<meta property="og:description" content="{esc(desc)}">']
@@ -143,26 +158,30 @@ def layout(*, body, title, desc, path="/", css_href="/assets/pages.css", lang="z
         return f'<a href="{href}"{cur}{la}>{label}</a>'
 
     if is_en:
-        navs = nav("/en/", "Overview", "en") + nav("/catalogue", "Top 100", "catalogue") + nav("/tags/", "Topics", "tags") + nav("/weekly/", "Weekly", "weekly", "zh-CN") + nav("/", "中文", "home", "zh-CN")
+        navs = nav("/en/", "Radar", "home") + nav("/en/catalogue", "Top 100", "catalogue") + nav("/en/tags/", "Topics", "tags") + nav("/en/weekly/", "Weekly", "weekly") + nav(zh_path + "?lang=zh", "中文", "zh", "zh-CN")
         blurb = "A clear, six-hourly view of which open-source projects developers are actually starring on GitHub. Signals are reported, not endorsed."
-        footer_links = [("/catalogue", "Top 100 directory"), ("/tags/", "Topics"), ("/weekly/", "Weekly reports"), ("/rss.xml", "RSS feed"), ("/en/", "About Starscope")]
+        footer_links = [("/en/catalogue", "Top 100 directory"), ("/en/tags/", "Topics"), ("/en/weekly/", "Weekly reports"), ("/en/rss.xml", "Weekly RSS"), ("/en/about/", "About Starscope"), ("/en/privacy", "Privacy notice")]
         base_line = "Starscope · Open-source signal, without the noise. Independent and not affiliated with GitHub, Inc."
+        foot_explore, foot_contact, foot_note = "Explore", "Stay in touch", "Stars and weekly gains come from public GitHub data · Momentum is not an endorsement of quality or security"
+        skip_label, home_label, nav_label = "Skip to content", "Starscope home", "Main navigation"
     else:
-        navs = nav("/", "项目雷达", "home") + nav("/catalogue", "热门目录", "catalogue") + nav("/tags/", "标签", "tags") + nav("/weekly/", "周报", "weekly") + nav("/en/", "English", "en", "en")
+        navs = nav("/", "项目雷达", "home") + nav("/catalogue", "热门目录", "catalogue") + nav("/tags/", "标签", "tags") + nav("/weekly/", "周报", "weekly") + nav(en_path + "?lang=en", "English", "en", "en")
         blurb = "把 GitHub 上正在被开发者用星标投票的开源项目，整理成一份清晰、每 6 小时自动刷新的中文雷达。只报告信号，不替你做判断。"
         footer_links = [("/catalogue", "热门项目目录"), ("/tags/", "按主题浏览"), ("/weekly/", "每周涨势观察"), ("/rss.xml", "订阅周报 RSS"), ("/privacy", "隐私说明")]
         base_line = "Starscope · 给中文开发者的开源项目雷达。独立运营，非官方、非隶属：与 GitHub, Inc. 无隶属、授权或背书关系。"
+        foot_explore, foot_contact, foot_note = "探索", "保持联系", "星标与周涨幅来自公开 GitHub 数据 · 涨势不等于质量或安全性背书"
+        skip_label, home_label, nav_label = "跳到正文", "Starscope 首页", "主导航"
     ads = adsense or ""
-    header = ('<a class="sp-skip" href="#main">跳到正文</a><header class="sp-masthead"><div class="sp-wrap">'
-              '<a class="sp-brand" href="/" aria-label="Starscope 首页"><span class="sp-mark" aria-hidden="true">S</span>Starscope</a>'
-              f'<nav class="sp-nav" aria-label="主导航">{navs}</nav></div></header>')
+    header = (f'<a class="sp-skip" href="#main">{skip_label}</a><header class="sp-masthead"><div class="sp-wrap">'
+              f'<a class="sp-brand" href="{"/en/" if is_en else "/"}" aria-label="{home_label}"><span class="sp-mark" aria-hidden="true">S</span>Starscope</a>'
+              f'<nav class="sp-nav" aria-label="{nav_label}">{navs}</nav></div></header>')
     footer = ('<footer class="sp-footer"><div class="sp-wrap"><div class="sp-footer-grid"><div>'
-              '<h2>Starscope</h2><p>' + blurb + '</p></div><div><h2>探索</h2><ul>'
+              '<h2>Starscope</h2><p>' + blurb + '</p></div><div><h2>' + foot_explore + '</h2><ul>'
               + "".join(f'<li><a href="{href}">{label}</a></li>' for href, label in footer_links[:3]) +
-              '</ul></div><div><h2>保持联系</h2><ul>'
+              '</ul></div><div><h2>' + foot_contact + '</h2><ul>'
               + "".join(f'<li><a href="{href}">{label}</a></li>' for href, label in footer_links[3:]) +
               '</ul></div></div><div class="sp-footer-base"><span>' + base_line + '</span>'
-              '<span>星标与周涨幅来自公开 GitHub 数据 · 涨势不等于质量或安全性背书</span></div></div></footer>')
+              '<span>' + foot_note + '</span></div></div></footer>')
     return ('<!doctype html><html lang="' + esc(lang) + '" data-theme="dark"><head>' + "".join(head) + ads +
             '</head><body class="sp">' + header + '<main id="main" class="sp-main">' + body + '</main>' + footer + '</body></html>\n')
 

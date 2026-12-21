@@ -55,6 +55,7 @@ from urllib.parse import quote
 from email.utils import format_datetime
 
 import site_content as sc
+import site_content_en as sce
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "src")
@@ -884,41 +885,44 @@ def main():
     def esc(value):
         return html_lib.escape(str(value if value is not None else ""), quote=True)
 
-    def seo_meta(include_canonical):
+    def seo_meta(include_canonical, english=False):
         """Social/search metadata. A canonical URL is emitted only for a real public origin."""
+        seo_title = "Starscope · GitHub project radar" if english else SEO_TITLE
+        seo_desc = ("Explore GitHub projects by category, topic, total stars and momentum. A bilingual, six-hourly radar for open-source discovery." if english else SEO_DESC)
+        locale = "en_US" if english else "zh_CN"
         lines = [
             '<meta property="og:type" content="website">',
             '<meta property="og:site_name" content="Starscope">',
-            '<meta property="og:locale" content="zh_CN">',
-            '<meta property="og:title" content="%s">' % esc(SEO_TITLE),
-            '<meta property="og:description" content="%s">' % esc(SEO_DESC),
+            '<meta property="og:locale" content="%s">' % locale,
+            '<meta property="og:title" content="%s">' % esc(seo_title),
+            '<meta property="og:description" content="%s">' % esc(seo_desc),
             ('<meta name="twitter:card" content="summary_large_image">' if SITE_URL
              else '<meta name="twitter:card" content="summary">'),
-            '<meta name="twitter:title" content="%s">' % esc(SEO_TITLE),
-            '<meta name="twitter:description" content="%s">' % esc(SEO_DESC),
+            '<meta name="twitter:title" content="%s">' % esc(seo_title),
+            '<meta name="twitter:description" content="%s">' % esc(seo_desc),
         ]
         if include_canonical:
             lines += [
                 '<meta name="starscope-build" content="%s">' % esc(build_id),
-                '<meta name="starscope-data-base" content="%s">' % esc(data_base),
+                '<meta name="starscope-data-base" content="%s">' % esc(("/" + data_base) if english else data_base),
             ]
         if SITE_URL and include_canonical:
             lines += [
-                '<link rel="canonical" href="%s/">' % esc(SITE_URL),
-                '<meta property="og:url" content="%s/">' % esc(SITE_URL),
+                '<link rel="canonical" href="%s%s">' % (esc(SITE_URL), "/en/" if english else "/"),
+                '<meta property="og:url" content="%s%s">' % (esc(SITE_URL), "/en/" if english else "/"),
                 '<meta property="og:image" content="%s/assets/%s">' % (esc(SITE_URL), esc(og_name)),
                 '<meta property="og:image:width" content="1200">',
                 '<meta property="og:image:height" content="630">',
-                '<meta property="og:image:alt" content="Starscope · GitHub 项目雷达">',
+                '<meta property="og:image:alt" content="%s">' % ("Starscope · GitHub project radar" if english else "Starscope · GitHub 项目雷达"),
                 '<meta name="twitter:image" content="%s/assets/%s">' % (esc(SITE_URL), esc(og_name)),
                 '<link rel="alternate" hreflang="zh-CN" href="%s/">' % esc(SITE_URL),
                 '<link rel="alternate" hreflang="en" href="%s/en/">' % esc(SITE_URL),
-                '<link rel="alternate" hreflang="x-default" href="%s/">' % esc(SITE_URL),
+                '<link rel="alternate" hreflang="x-default" href="%s/en/">' % esc(SITE_URL),
             ]
         ld = {"@context": "https://schema.org", "@type": "WebSite",
-              "name": "Starscope", "description": SEO_DESC, "inLanguage": "zh-CN"}
+              "name": "Starscope", "description": seo_desc, "inLanguage": "en" if english else "zh-CN"}
         if SITE_URL:
-            ld["url"] = SITE_URL + "/"
+            ld["url"] = SITE_URL + ("/en/" if english else "/")
         lines.append('<script type="application/ld+json">'
                      + json.dumps(ld, ensure_ascii=False).replace("<", "\\u003c")
                      + "</script>")
@@ -1192,7 +1196,7 @@ __STYLE__
                     .replace("__STYLE__", page_style())
                     .replace("__TIME__", esc(generated)))
 
-    def build_rss(issues, generated):
+    def build_rss(issues, generated, english=False):
         """One feed item per frozen weekly issue, linking to its own on-site
         report. Rebuilding the home page never re-dates old issues."""
         if not SITE_URL:
@@ -1204,30 +1208,30 @@ __STYLE__
             if not public["items"]:
                 continue
             iso = issue["issue"]
-            link = "%s/weekly/%s/" % (root, iso)
+            link = "%s%s/weekly/%s/" % (root, "/en" if english else "", iso)
             pub = format_datetime(datetime.fromisoformat(issue["published_at"]))
             latest = max(latest, pub)
             entries += [
                 "    <item>",
-                "      <title>%s</title>" % esc(issue.get("title") or "Starscope 开源周报"),
+                "      <title>%s</title>" % esc((sce.issue_title(iso) if english else issue.get("title")) or "Starscope Weekly"),
                 "      <link>%s</link>" % esc(link),
                 '      <guid isPermaLink="true">%s</guid>' % esc(link),
-                "      <description>%s</description>" % esc(issue.get("summary") or ""),
+                "      <description>%s</description>" % esc((issue.get("summary_en") if english else issue.get("summary")) or (issue.get("title") if english else "") or ""),
                 "      <pubDate>%s</pubDate>" % pub,
-                "      <category>GitHub 周报</category>",
+                "      <category>%s</category>" % ("GitHub Weekly" if english else "GitHub 周报"),
                 "    </item>",
             ]
         return "\n".join([
             '<?xml version="1.0" encoding="UTF-8"?>',
             '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
             "  <channel>",
-            "    <title>Starscope · 每周涨势观察</title>",
-            "    <link>%s/weekly/</link>" % esc(root),
-            "    <description>%s</description>" % esc("每周一期：从 GitHub 周增星标信号里，挑出值得开发者进一步了解的开源项目。"),
-            "    <language>zh-CN</language>",
+            "    <title>%s</title>" % ("Starscope Weekly · Open-source momentum" if english else "Starscope · 每周涨势观察"),
+            "    <link>%s/weekly/</link>" % esc(root + ("/en" if english else "")),
+            "    <description>%s</description>" % esc("A weekly snapshot of the open-source projects gaining attention on GitHub, with reported gains, original descriptions and editorial notes." if english else "每周一期：从 GitHub 周增星标信号里，挑出值得开发者进一步了解的开源项目。"),
+            "    <language>%s</language>" % ("en" if english else "zh-CN"),
             "    <ttl>360</ttl>",
             "    <lastBuildDate>%s</lastBuildDate>" % (latest or format_datetime(datetime.fromisoformat(generated))),
-            '    <atom:link href="%s/rss.xml" rel="self" type="application/rss+xml"/>' % esc(root),
+            '    <atom:link href="%s/rss.xml" rel="self" type="application/rss+xml"/>' % esc(root + ("/en" if english else "")),
         ] + entries + ["  </channel>", "</rss>"]) + "\n"
 
     def fill(style_block, data_block, app_block, icon_block, seo, monitor_block, rss_link="", adsense_block=""):
@@ -1253,42 +1257,69 @@ __STYLE__
         fh.write("")
     rss_link = ('<li data-i18n="footer.rss"><a href="rss.xml" target="_blank" rel="noopener">RSS 订阅 · 每周涨势观察</a></li>'
                 if SITE_URL else "")
-    site_index = fill(
-        '<link rel="stylesheet" href="/assets/%s">' % css_name,
-        '<script defer src="%ssnapshot.js"></script>' % data_base
-        + '<script defer src="%smomentum.js"></script>' % data_base
-        + '<script defer src="%srepos-0.js"></script>' % data_base,
-        '<script defer src="assets/%s"></script>' % i18n_name
-        + '<script defer src="assets/%s"></script>' % js_name,
-        '<link rel="icon" href="favicon.ico" sizes="any">'
-        '<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">',
-        seo_meta(True),
-        site_monitor,
-        rss_link,
-        adsense_block=ADSENSE_SNIPPET,
-    )
+    def app_fill(english=False):
+        prefix = "/" if english else ""
+        data_prefix = "/" + data_base if english else data_base
+        return fill(
+            '<link rel="stylesheet" href="/assets/%s">' % css_name,
+            '<script defer src="%ssnapshot.js"></script>' % data_prefix
+            + '<script defer src="%smomentum.js"></script>' % data_prefix
+            + '<script defer src="%srepos-0.js"></script>' % data_prefix,
+            '<script defer src="%sassets/%s"></script>' % (prefix, i18n_name)
+            + '<script defer src="%sassets/%s"></script>' % (prefix, js_name),
+            '<link rel="icon" href="%sfavicon.ico" sizes="any">' % prefix
+            + '<link rel="icon" type="image/svg+xml" href="%sassets/favicon.svg">' % prefix,
+            seo_meta(True, english=english),
+            site_monitor.replace('src="assets/', 'src="%sassets/' % prefix),
+            rss_link,
+            adsense_block=ADSENSE_SNIPPET,
+        )
+
+    # `/` is the fixed Chinese root; `/en/` is the fixed English root. The
+    # edge worker chooses between them by country / saved preference. Neither
+    # document lets an old localStorage value override its served language.
+    site_index = app_fill(False).replace(
+        '<html lang="zh-CN" data-theme="dark">',
+        '<html lang="zh-CN" data-theme="dark" data-locale="zh">', 1)
+    # The English edition is the same application, with English document
+    # metadata and canonical URL; runtime swaps every visible UI string.
+    site_index_en = app_fill(True)
+    en_title = "Starscope · GitHub project radar"
+    en_desc = "Explore GitHub projects by category, topic, total stars and momentum. A bilingual, six-hourly radar for open-source discovery."
+    site_index_en = re.sub(r"<html\b[^>]*>", '<html lang="en" data-theme="dark" data-locale="en">', site_index_en, count=1)
+    site_index_en = site_index_en.replace("<title>%s</title>" % html_lib.escape(SEO_TITLE), "<title>%s</title>" % html_lib.escape(en_title))
+    site_index_en = site_index_en.replace('content="%s"' % html_lib.escape(SEO_DESC, quote=True), 'content="%s"' % html_lib.escape(en_desc, quote=True))
+    site_index_en = site_index_en.replace('href="rss.xml"', 'href="/en/rss.xml"')
+    # Real first-paint values for no-JS readers and crawlers. The app
+    # replaces these same nodes with identical snapshot-derived values.
+    daily_gains = [r.get("gain") or 0 for r in trending.get("daily", [])[:24]]
+    peak_gain = max(daily_gains + [1])
+    initial_values = {
+        "heroPeak": "峰值 +%s / 今日" % format(peak_gain, ","),
+        "kpiRepos": format(len(base), ","),
+        "kpiTrending": format(sum(len(v) for v in trending.values()), ","),
+        "kpiTopics": format(len(topics), ","),
+        "kpiCats": format(len([c for c in payload["cats"] if c.get("id") != "all"]), ","),
+        "caveatCount": format(len(base), ","),
+    }
+    for element_id, text in initial_values.items():
+        pattern = r'(id="%s">)—(<)' % re.escape(element_id)
+        site_index = re.sub(pattern, lambda m, value=text: m.group(1) + value + m.group(2), site_index)
+        en_text = text.replace("今日", "today") if element_id == "heroPeak" else text
+        site_index_en = re.sub(pattern, lambda m, value=en_text: m.group(1) + value + m.group(2), site_index_en)
     with open(os.path.join(SITE, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
-        # Real first-paint values for no-JS readers and crawlers. The app
-        # replaces these same nodes with identical snapshot-derived values.
-        daily_gains = [r.get("gain") or 0 for r in trending.get("daily", [])[:24]]
-        peak_gain = max(daily_gains + [1])
-        initial_values = {
-            "heroPeak": "峰值 +%s / 今日" % format(peak_gain, ","),
-            "kpiRepos": format(len(base), ","),
-            "kpiTrending": format(sum(len(v) for v in trending.values()), ","),
-            "kpiTopics": format(len(topics), ","),
-            "kpiCats": format(len([c for c in payload["cats"] if c.get("id") != "all"]), ","),
-            "caveatCount": format(len(base), ","),
-        }
-        for element_id, text in initial_values.items():
-            site_index = re.sub(r'(id="%s">)—(<)' % re.escape(element_id),
-                                lambda m, value=text: m.group(1) + value + m.group(2), site_index)
         fh.write(site_index)
 
     curation = sc.load_curation(HERE)
     now_dt = datetime.now(timezone(timedelta(hours=8)))
     site_kw = dict(css_href="/assets/%s" % css_name, site_url=SITE_URL,
                    adsense=ADSENSE_SNIPPET, curation=curation)
+    en_dir = os.path.join(SITE, "en")
+    if os.path.isdir(en_dir):
+        shutil.rmtree(en_dir)
+    os.makedirs(en_dir)
+    with open(os.path.join(en_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(site_index_en)
 
     # --- Weekly reports. The first build of an ISO week freezes one digest;
     # later builds re-render that same digest under the same URL. Never
@@ -1319,6 +1350,9 @@ __STYLE__
         shutil.rmtree(weekly_dir_out)
     os.makedirs(weekly_dir_out)
     weekly_urls = [("/weekly/", "weekly", "0.8")]
+    en_weekly_dir = os.path.join(en_dir, "weekly")
+    os.makedirs(en_weekly_dir)
+    en_weekly_urls = [("/en/weekly/", "weekly", "0.8")]
     for digest in issues:
         iso = digest["issue"]
         page_dir = os.path.join(weekly_dir_out, iso)
@@ -1329,12 +1363,23 @@ __STYLE__
         with open(os.path.join(page_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(sc.render_weekly(digest, **site_kw))
         weekly_urls.append(("/weekly/%s/" % iso, "never", "0.7"))
+        en_page_dir = os.path.join(en_weekly_dir, iso)
+        os.makedirs(en_page_dir, exist_ok=True)
+        with open(os.path.join(en_page_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(sce.render_weekly(digest, **site_kw))
+        en_weekly_urls.append(("/en/weekly/%s/" % iso, "never", "0.7"))
     with open(os.path.join(weekly_dir_out, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(sc.render_weekly_index(issues, **site_kw))
+    with open(os.path.join(en_weekly_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(sce.render_weekly_index(issues, **site_kw))
 
     # --- Static Top-100 directory, topic hub/pages and a real English page.
     with open(os.path.join(SITE, "catalogue.html"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(sc.render_catalogue(sorted(base, key=lambda r: -(r.get("s") or 0))[:100],
+                                     payload["cats"], now, updated=now_dt.isoformat(timespec="seconds"), **site_kw))
+    os.makedirs(os.path.join(en_dir, "catalogue"), exist_ok=True)
+    with open(os.path.join(en_dir, "catalogue", "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(sce.render_catalogue(sorted(base, key=lambda r: -(r.get("s") or 0))[:100],
                                      payload["cats"], now, updated=now_dt.isoformat(timespec="seconds"), **site_kw))
     top_topics = list(topics[:40])
     # Curated guides must not be orphaned from the topic graph. If a guide's
@@ -1359,7 +1404,10 @@ __STYLE__
     if os.path.isdir(tag_dir):
         shutil.rmtree(tag_dir)
     os.makedirs(tag_dir)
+    en_tag_dir = os.path.join(en_dir, "tags")
+    os.makedirs(en_tag_dir)
     topic_slugs, used_slugs, tag_urls = {}, set(), []
+    en_tag_urls = []
     for item in top_topics:
         topic = item["t"]
         slug = re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-") or "topic"
@@ -1370,6 +1418,10 @@ __STYLE__
     topic_lower = {t.lower(): (t, s) for t, s in topic_slugs.items()}
     with open(os.path.join(tag_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(sc.render_tag_hub([(item["t"], item["n"], topic_slugs[item["t"]])
+                                    for item in top_topics if item["t"] in topic_slugs],
+                                   now, topic_slugs=topic_slugs, **site_kw))
+    with open(os.path.join(en_tag_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(sce.render_tag_hub([(item["t"], item["n"], topic_slugs[item["t"]])
                                     for item in top_topics if item["t"] in topic_slugs],
                                    now, topic_slugs=topic_slugs, **site_kw))
     for topic, slug in topic_slugs.items():
@@ -1389,11 +1441,16 @@ __STYLE__
             fh.write(sc.render_tag_page(topic, rows, now, slug=slug, related=related,
                                          total=len(rows), **site_kw))
         tag_urls.append(("/tags/%s/" % slug, "weekly", "0.6"))
+        en_page_dir = os.path.join(en_tag_dir, slug)
+        os.makedirs(en_page_dir, exist_ok=True)
+        with open(os.path.join(en_page_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(sce.render_tag_page(topic, rows, now, slug=slug, related=related,
+                                         total=len(rows), **site_kw))
+        en_tag_urls.append(("/en/tags/%s/" % slug, "weekly", "0.6"))
     en_stats = {"projects": len(base), "stars": sum(r.get("s") or 0 for r in base), "tags": len(topics)}
-    en_dir = os.path.join(SITE, "en")
-    os.makedirs(en_dir, exist_ok=True)
-    with open(os.path.join(en_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(sc.render_english({"stats": en_stats}, generated=now, **site_kw))
+    os.makedirs(os.path.join(en_dir, "about"), exist_ok=True)
+    with open(os.path.join(en_dir, "about", "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(sce.render_about({"stats": en_stats}, generated=now, **site_kw))
 
     # --- Curated Chinese project guides. Only projects with an editor-written
     # summary are published: no auto-translated thin pages for the other 2000.
@@ -1410,13 +1467,19 @@ __STYLE__
             continue
         name = repo["n"]
         signals = []
+        signals_en = []
+        period_en = {"daily": ("Today’s momentum", "today"), "weekly": ("This week’s momentum", "this week"), "monthly": ("This month’s momentum", "this month")}
         for period in PERIODS:
             hit = next((r for r in trending.get(period["id"], []) if r["n"] == name), None)
             if hit and hit.get("gain") is not None:
                 ratio_txt = (" · 约为当前星标 %.2f%%" % hit["ratio"]) if hit.get("ratio") is not None else ""
                 signals.append((period["name"], "+%s 星%s" % (format(hit["gain"], ","), ratio_txt)))
+                en_label, en_when = period_en.get(period["id"], (period["name"], ""))
+                en_ratio = (" · ≈ %.2f%% of current stars" % hit["ratio"]) if hit.get("ratio") is not None else ""
+                signals_en.append((en_label, "+%s stars %s%s" % (format(hit["gain"], ","), en_when, en_ratio)))
         if isinstance(repo.get("n30"), int):
             signals.append(("近 30 天净增（Starscope 历史差分）", "%+d 星" % repo["n30"]))
+            signals_en.append(("Net change over 30 days (Starscope history diff)", "%+d stars" % repo["n30"]))
         my_tags = set(str(t).lower() for t in (repo.get("t") or []))
         my_cats = set(repo.get("cats") or [])
         scored = []
@@ -1445,6 +1508,13 @@ __STYLE__
         with open(os.path.join(page_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(page_html)
         project_urls.append((page_path, "weekly", "0.7"))
+        en_project_dir = os.path.join(en_dir, *[part for part in page_path.strip("/").split("/")])
+        os.makedirs(en_project_dir, exist_ok=True)
+        with open(os.path.join(en_project_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(sce.render_project(repo, note, signals=signals_en, related=related,
+                                        generated=now, topic_links=visible_links,
+                                        modified=now_dt.isoformat(timespec="seconds"), **site_kw))
+        project_urls.append(("/en" + page_path, "weekly", "0.7"))
     shutil.copyfile(os.path.join(SRC, "og-image.png"), os.path.join(SITE, "assets", og_name))
     # Without a 404.html, Cloudflare Pages falls back to SPA behaviour and
     # answers unknown URLs with 200 + the homepage (a soft 404). Shipping one
@@ -1577,6 +1647,8 @@ ul{padding-left:1.4rem}
     privacy = privacy.replace("__PRIVACY_CANONICAL__", privacy_canonical)
     with open(os.path.join(SITE, "privacy.html"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(privacy)
+    with open(os.path.join(en_dir, "privacy.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(sce.render_privacy(css_href="/assets/%s" % css_name, site_url=SITE_URL))
 
     # ads.txt authorizes the AdSense publisher for this domain.
     with open(os.path.join(SITE, "ads.txt"), "w", encoding="utf-8", newline="\n") as fh:
@@ -1591,7 +1663,7 @@ ul{padding-left:1.4rem}
     routes = {
         "version": 1,
         "include": ["/", "/index.html", "/catalogue", "/catalogue.html",
-                    "/privacy", "/privacy.html", "/en", "/en/", "/en/index.html",
+                    "/privacy", "/privacy.html", "/en", "/en/*",
                     "/tags", "/tags/*", "/api/*",
                     "/weekly", "/weekly/*", "/p/*"],
         # Content-addressed bundles never need a Function invocation.
@@ -1605,6 +1677,10 @@ ul{padding-left:1.4rem}
     if rss_xml:
         with open(os.path.join(SITE, "rss.xml"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(rss_xml)
+        rss_en = build_rss(issues, now, english=True)
+        os.makedirs(en_dir, exist_ok=True)
+        with open(os.path.join(en_dir, "rss.xml"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(rss_en)
     else:
         stale = os.path.join(SITE, "rss.xml")
         if os.path.exists(stale):
@@ -1613,8 +1689,10 @@ ul{padding-left:1.4rem}
     if SITE_URL:
         robots += "Sitemap: %s/sitemap.xml\n" % SITE_URL
         today = now_dt.strftime("%Y-%m-%d")
-        urls = [("/", "daily", "1.0"), ("/catalogue", "daily", "0.8"),
-                ("/en/", "weekly", "0.7"), ("/tags/", "weekly", "0.7")] + tag_urls + weekly_urls + project_urls
+        urls = [("/", "daily", "1.0"), ("/catalogue", "daily", "0.8"), ("/tags/", "weekly", "0.7"),
+                ("/en/", "daily", "0.9"), ("/en/catalogue", "daily", "0.8"),
+                ("/en/tags/", "weekly", "0.7"), ("/en/weekly/", "daily", "0.8"),
+                ("/en/about/", "monthly", "0.5")] + tag_urls + en_tag_urls + weekly_urls + en_weekly_urls + project_urls
         sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
         seen_locs = set()
@@ -1672,7 +1750,9 @@ ul{padding-left:1.4rem}
                   "assets": {"css": "assets/" + css_name, "js": "assets/" + js_name, "i18n": "assets/" + i18n_name,
                              "monitor": "assets/" + monitor_name, "og": "assets/" + og_name},
                   "counts": {"projects": len(base), "tags": len(topics), "chunks": len(repo_chunks),
-                             "weekly_issues": len(issues), "project_guides": len(project_urls),
+                            "weekly_issues": len(issues),
+                            "project_guides": sum(1 for path, _, _ in project_urls if path.startswith("/p/")),
+                            "english_project_guides": sum(1 for path, _, _ in project_urls if path.startswith("/en/p/")),
                              "topic_pages": len(tag_urls), "filtered_entries": blocked_total}}
     with open(os.path.join(SITE, "build.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(build_meta, fh, ensure_ascii=False, indent=2)
