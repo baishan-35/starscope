@@ -182,10 +182,11 @@
     'legal.notice': 'Starscope is an independent third-party tool with no affiliation with, endorsement by, or authorization from GitHub, Inc. GitHub is a trademark of GitHub, Inc.; repository names and descriptions belong to their respective owners. This site uses public data under GitHub\u2019s <a href="https://docs.github.com/en/site-policy/github-terms/github-terms-of-service" target="_blank" rel="noopener">Terms of Service</a>, <a href="https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies" target="_blank" rel="noopener">Acceptable Use Policies</a> and <a href="https://github.com/logos" target="_blank" rel="noopener">brand guidance</a>; those terms were verified on 2026-11-14 and the official texts prevail. This English page is a courtesy translation \u2014 for compliance wording, the Chinese original together with GitHub\u2019s official terms govern.',
     'footer.snapshot': 'Snapshot {time}, auto-generated',
     'footer.tags': '<a href="tags/">Topic index</a>',
+    'footer.weekly': '<a href="/weekly/">Weekly reports</a>',
     'footer.en': '<a href="en/">English</a>',
     'footer.legal.time': 'Snapshot {time} (Beijing time) · refreshed on a schedule',
     'footer.legal.note': '<a href="#legal">Not affiliated with GitHub · privacy &amp; notices</a> · star counts defer to the live GitHub page',
-    'footer.rss': '<a href="rss.xml" target="_blank" rel="noopener">RSS feed · weekly momentum digest</a>'
+    'footer.rss': '<a href="rss.xml" target="_blank" rel="noopener">RSS feed · weekly momentum watch</a>'
   };
 
   function fillTime(html) {

@@ -11,7 +11,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: cloudflare-deploy
@@ -64,9 +64,27 @@ jobs:
           python -m py_compile build_github_explorer.py
           python tests/history_check.py
           node tests/smoke.js
+          node tests/content-check.js
           node tests/contrast.js
           node tests/function-check.js
           node tests/shard-check.js
+
+      # The first build of each ISO week freezes its report into weekly/.
+      # Persist that JSON so later builds (and forks/redeploys) render the same
+      # issue instead of silently regenerating it from fresher stars. Pushes
+      # made with GITHUB_TOKEN do not trigger another workflow run.
+      - name: Persist newly frozen weekly issue
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          git config user.name "starscope-bot"
+          git config user.email "starscope-bot@users.noreply.github.com"
+          git add weekly/
+          if ! git diff --cached --quiet; then
+            ISSUE=$(git diff --cached --name-only --diff-filter=A -- 'weekly/*.json' | head -1)
+            git commit -m "content: freeze ${ISSUE:-weekly issue}"
+            git push origin HEAD:main
+          fi
 
       # The error-report sink (site/functions/api/errors.js) persists into a
       # KV namespace. Config-as-code: when the namespace exists (created here

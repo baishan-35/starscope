@@ -18,7 +18,11 @@ const candidates = [
 const chrome = candidates.find(p => { try { return fs.existsSync(p); } catch (e) { return false; } });
 if (!chrome) { console.log('SKIP: no Chrome/Edge found (set CHROME_PATH)'); process.exit(0); }
 
-const index = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
+// Production serves the stylesheet from /assets/. The probe is opened over
+// file://, where a root-absolute path points at the drive root instead of
+// site/, so normalize only the stylesheet href for this local browser run.
+const index = fs.readFileSync(path.join(site, 'index.html'), 'utf8')
+  .replace(/(<link\b[^>]*\bhref=")\/(assets\/)/g, '$1$2');
 const headProbe = '<script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message))});</script>';
 const bodyProbe = `<script>
 window.addEventListener('load',function(){setTimeout(function(){

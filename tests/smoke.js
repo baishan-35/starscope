@@ -8,6 +8,8 @@ const path = require('path');
 
 const root = path.dirname(__dirname);
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+// Source files may use CRLF on Windows while generated assets always use LF.
+const norm = s => s.replace(/\r\n/g, '\n');
 const ok = [], fail = [];
 const check = (cond, label) => (cond ? ok : fail).push(label);
 
@@ -17,10 +19,18 @@ const tokens = read('src/tokens.css');
 const styles = read('src/app.css');
 const app = read('src/app.js');
 const tpl = read('src/index.template.html');
+const build = JSON.parse(read('site/build.json'));
+const dataBase = build.data_base;
+check(/^data\/[a-f0-9]{12}\/$/.test(dataBase), 'build.json pins a content-addressed data directory');
+check(read('site/index.html').includes('name="starscope-data-base" content="' + dataBase + '"'),
+  'HTML and build.json agree on the data directory');
+check([build.assets.css, build.assets.js, build.assets.i18n, build.assets.monitor]
+  .every(asset => /^assets\/[a-z0-9-]+\.[a-f0-9]{10}\.[a-z0-9]+$/.test(asset) && site.includes(asset)),
+  'homepage references only the fingerprinted bundles');
 
 /* ---- payload ---- */
 const data = JSON.parse(single.match(/<script id="repo-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-const snapshot = read('site/data/snapshot.js');
+const snapshot = read('site/' + dataBase + 'snapshot.js');
 check(snapshot.startsWith('window.SNAPSHOT = '), 'site snapshot is a JS assignment (file:// safe)');
 check(snapshot.trim().endsWith(';'), 'site snapshot terminates correctly');
 const meta = JSON.parse(snapshot.slice('window.SNAPSHOT = '.length).replace(/;\s*$/, ''));
@@ -53,7 +63,7 @@ for (const p of ['daily', 'weekly', 'monthly']) {
 for (const w of ['90d', '365d']) check(data.newstars[w].length >= 100,
   `newstars ${w} keeps the full window (got ${data.newstars[w].length})`);
 
-const momentum = JSON.parse(read('site/data/momentum.js')
+const momentum = JSON.parse(read('site/' + dataBase + 'momentum.js')
   .replace('window.SNAPSHOT_MOMENTUM = ', '').replace(/;\s*$/, ''));
 for (const p of ['daily', 'weekly', 'monthly']) {
   check(momentum.trending[p].length === data.trending[p].length, `trending ${p}: site and single-file agree`);
@@ -61,12 +71,12 @@ for (const p of ['daily', 'weekly', 'monthly']) {
 for (const w of ['90d', '365d']) {
   check(momentum.newstars[w].length === data.newstars[w].length, `newstars ${w}: site and single-file agree`);
 }
-const chunkFiles = fs.readdirSync(path.join(root, 'site', 'data'))
+const chunkFiles = fs.readdirSync(path.join(root, 'site', dataBase))
   .filter(f => /^repos-\d+\.js$/.test(f))
   .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
 check(chunkFiles.length >= 5, `repos are sharded into chunks (got ${chunkFiles.length})`);
 const siteRepos = chunkFiles.map(f => {
-  const src = read(path.join('site', 'data', f));
+  const src = read(path.join('site', dataBase, f));
   const marker = src.lastIndexOf('REPOS_CHUNKS[');
   const eq = src.indexOf('=', marker);
   const start = src.indexOf('[', eq);
@@ -112,20 +122,25 @@ for (const [label, html] of [['single-file', single], ['site', site]]) {
    contain words like "todo". */
 check(!/lorem ipsum|\[copy\]|>TODO<|>FIXME<|placeholder text/i.test(tpl),
   'template contains no placeholder copy');
-check(site.includes('href="assets/app.css"') && site.includes('src="data/snapshot.js"')
-      && site.includes('src="data/momentum.js"') && site.includes('src="data/repos-0.js"')
-      && site.includes('src="assets/app.js"'), 'site links its own assets (meta + momentum + first chunk)');
-for (const f of ['assets/app.css', 'assets/app.js', 'assets/monitor.js', 'assets/favicon.svg', 'data/snapshot.js', 'data/momentum.js', 'data/repos-0.js']) {
+check(site.includes('href="/' + build.assets.css + '"')
+      && site.includes('src="' + dataBase + 'momentum.js"')
+      && site.includes('src="' + dataBase + 'repos-0.js"')
+      && site.includes('src="' + build.assets.js + '"'), 'site links its own assets (entry CSS, first chunk, app)');
+for (const f of [build.assets.css, build.assets.js, build.assets.monitor, 'assets/favicon.svg',
+  dataBase + 'snapshot.js', dataBase + 'momentum.js', dataBase + 'repos-0.js']) {
   check(fs.existsSync(path.join(root, 'site', f)), `site/${f} exists`);
 }
+const monitorConfig = site.match(/<script>window\.__ERROR_REPORT_URL__="([^"]*)";<\/script>/);
+check(!!monitorConfig && ['/api/errors', ''].includes(monitorConfig[1]),
+  'runtime monitor receives its report URL in a separate config script (nonce eligible)');
 
 /* ---- runtime monitor (Tier B) ---- */
 const monitorSrc = read('src/monitor.js');
-check(site.includes('src="assets/monitor.js"') && site.includes('__ERROR_REPORT_URL__'),
+check(site.includes('src="' + build.assets.monitor + '"') && !!monitorConfig,
   'site loads the runtime monitor with its config');
 check(single.includes('__ERROR_REPORT_URL__') && single.includes('STASCOPE_REPORT'),
   'single-file inlines the runtime monitor');
-check(read('site/assets/monitor.js') === monitorSrc, 'site monitor.js is byte-identical to src/monitor.js');
+check(norm(read('site/' + build.assets.monitor)) === norm(monitorSrc), 'site monitor bundle matches src/monitor.js (LF normalized)');
 check(/STASCOPE_REPORT/.test(app) && /chunk-load-failed/.test(app) && /tag-api-error/.test(app),
   'app reports chunk and tag-API failures to the monitor');
 check(/toastHost/.test(monitorSrc) && /aria-live/.test(monitorSrc) && /unhandledrejection/.test(monitorSrc),
@@ -178,14 +193,15 @@ check(/Google AdSense/.test(privacy) && /Cookie/.test(privacy)
       && /policies\.google\.com\/technologies\/partner-sites/.test(privacy)
       && /aboutads\.info\/choices/.test(privacy),
   'privacy policy discloses AdSense cookies, Google data use and opt-out links');
-check(site.includes('privacy.html') && read('site/catalogue.html').includes('privacy.html'),
-  'primary and catalogue pages link the privacy policy');
+check(site.includes('href="/privacy"') && read('site/catalogue.html').includes('href="/privacy"')
+  && !/href="(?:\.\.\/)*privacy\.html"/.test(site + read('site/catalogue.html')),
+  'primary and catalogue pages link the final privacy URL directly');
 check(!/无第三方统计与广告/.test(site) && /Google AdSense/.test(site),
   'site privacy copy no longer claims it runs no ads');
 check(read('site/ads.txt') !== '' && /google\.com, pub-/.test(read('site/ads.txt')),
   'ads.txt is a valid google.com DIRECT record');
 /* SITE_URL build turns the beacon on; the local default build keeps it off. */
-const reportCfg = (site.match(/__ERROR_REPORT_URL__="([^"]*)"/) || [])[1] || '';
+const reportCfg = monitorConfig[1];
 check(reportCfg === '/api/errors' || reportCfg === '',
   `site error-report URL is "/api/errors" (SITE_URL build) or "" (local): got "${reportCfg}"`);
 check(single.includes('__ERROR_REPORT_URL__=""'),
@@ -193,11 +209,11 @@ check(single.includes('__ERROR_REPORT_URL__=""'),
 
 /* ---- Tier D: i18n scaffold ---- */
 const i18nSrc = read('src/i18n.js');
-check(site.includes('src="assets/i18n.js"') && site.indexOf('assets/i18n.js') < site.indexOf('assets/app.js'),
+check(site.includes('src="' + build.assets.i18n + '"') && site.indexOf(build.assets.i18n) < site.indexOf(build.assets.js),
   'site loads i18n.js before app.js');
 check(single.includes('STASCOPE_I18N') && single.indexOf('STASCOPE_I18N') < single.indexOf('window.SNAPSHOT ||'),
   'single-file inlines the i18n layer before the app');
-check(read('site/assets/i18n.js') === i18nSrc, 'site i18n.js is byte-identical to src/i18n.js');
+check(norm(read('site/' + build.assets.i18n)) === norm(i18nSrc), 'site i18n bundle matches src/i18n.js (LF normalized)');
 check(/window\.t\s*=/.test(i18nSrc) && /'en'/.test(i18nSrc) && /starscope-lang/.test(i18nSrc),
   'i18n ships the t() lookup with a persisted language switch');
 check(/\bt\(/.test(app) && /STASCOPE_I18N/.test(app) && /applyLangChrome/.test(app),
@@ -218,8 +234,9 @@ check(/courtesy translation/.test(i18nSrc),
   'the English legal card declares itself a courtesy translation');
 check(single.includes('<style>') && single.includes('id="repo-data"') && single.includes('window.SNAPSHOT ||'),
   'single-file inlines CSS, data and app with dual-source data loader');
-check(read('site/assets/app.js') === app, 'site app.js is byte-identical to src/app.js');
-check(read('site/assets/app.css') === tokens + '\n\n' + styles, 'site stylesheet = tokens + app styles');
+check(norm(read('site/' + build.assets.js)) === norm(app), 'site app bundle matches src/app.js (LF normalized)');
+check(norm(read('site/' + build.assets.css)) === norm(tokens + '\n\n' + styles + '\n\n' + read('src/pages.css')),
+  'site stylesheet = tokens + app styles + editorial page styles (LF normalized)');
 
 /* ---- data honesty: copy must match what the site actually does ---- */
 const pySrc = read('build_github_explorer.py');
@@ -294,17 +311,17 @@ check(catalogue.includes('>' + topRepo.n + '</a>'),
   `catalogue contains the highest-starred real repository (${topRepo.n})`);
 check(catalogue.includes('非官方、非隶属') && catalogue.includes('GitHub, Inc.'),
   'catalogue carries the non-affiliation notice');
-check(/href="index\.html\?view=total&amp;cat=/.test(catalogue),
+check(/href="\/\?view=total&amp;cat=/.test(catalogue),
   'catalogue deep-links into the interactive tool');
 check(!/__[A-Z_]+__/.test(catalogue), 'catalogue has no unreplaced placeholders');
 check(/^User-agent: \*/m.test(read('site/robots.txt')), 'robots.txt has a valid user-agent rule');
-check(/404/.test(read('site/404.html')) && /noindex/.test(read('site/404.html')) && /返回 Starscope 首页/.test(read('site/404.html')),
+check(/404/.test(read('site/404.html')) && /noindex/.test(read('site/404.html')) && /返回项目雷达/.test(read('site/404.html')),
   'a custom 404.html ships so unknown URLs get a real 404, not a soft-404 homepage');
 check(/property="og:image"/.test(site) && /hreflang="en"/.test(site),
   'homepage ships an og:image and an English hreflang alternate');
-check(/<html lang="en"/.test(read('site/en/index.html')) && /Open the full browser in English/.test(read('site/en/index.html')),
+check(/<html lang="en"/.test(read('site/en/index.html')) && /Open the live radar/.test(read('site/en/index.html')),
   'a crawlable English landing page ships');
-check(/<ul class="cats">[\s\S]*?<li>/.test(read('site/tags/index.html')),
+check(/class="sp-topics"[\s\S]*?<li>/.test(read('site/tags/index.html')),
   'the topic hub ships real tag links');
 check(read('site/sitemap.xml').includes('/en/') && read('site/sitemap.xml').includes('/tags/'),
   'sitemap advertises the English and topic pages');
@@ -327,10 +344,10 @@ if (fs.existsSync(rssPath)) {
   const rss = read('site/rss.xml');
   check(rss.startsWith('<?xml') && /<rss version="2\.0"/.test(rss) && /<channel>/.test(rss),
     'rss.xml is a valid RSS 2.0 channel');
-  check((rss.match(/<item>/g) || []).length >= 10,
-    `rss.xml carries a digest of items (got ${(rss.match(/<item>/g) || []).length})`);
-  check(/https:\/\/github\.com\//.test(rss) && /<guid/.test(rss),
-    'rss items deep-link to GitHub repos');
+  check((rss.match(/<item>/g) || []).length >= 1,
+    `rss.xml carries frozen weekly reports (got ${(rss.match(/<item>/g) || []).length})`);
+  check(/https:\/\/starscope\.top\/weekly\/\d{4}-W\d{2}\//.test(rss) && /<guid/.test(rss),
+    'rss items deep-link to stable on-site weekly reports');
   check(/<language>zh-CN<\/language>/.test(rss), 'rss declares its language');
 }
 check(!/rel="canonical"/.test(site) || /href="rss\.xml"/.test(site),

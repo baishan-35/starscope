@@ -1,0 +1,327 @@
+{
+  "version": 1,
+  "issue": "2026-W52",
+  "title": "Starscope 开源周报 · 2026 年第 52 周",
+  "published_at": "2026-12-22T03:49:21+08:00",
+  "range_start": "2026-W52-1",
+  "range_end": "2026-W52-7",
+  "generated": "2026-12-22 03:49",
+  "sample_size": 237,
+  "summary": "本期从 GitHub 周涨势信号里筛选 20 个项目：stablyai/orca 以周增 +19,558 星居首。",
+  "items": [
+    {
+      "n": "stablyai/orca",
+      "d": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+      "s": 201777,
+      "gain": 19558,
+      "ratio": 9.7,
+      "l": "TypeScript",
+      "t": [
+        "claude-code",
+        "codex",
+        "ghostty",
+        "terminal",
+        "opencode",
+        "orchestration",
+        "worktrees",
+        "pi"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "Ray-lea/Argus",
+      "d": "现代 Windows 任务管理器 · A modern task manager for Windows, built with Rust and GPUI Kit.",
+      "s": 30821,
+      "gain": 11319,
+      "ratio": 36.7,
+      "l": "Rust",
+      "t": [
+        "process-manager",
+        "rust",
+        "system-monitor",
+        "task-manager",
+        "windows",
+        "windows-11",
+        "gpui"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "BitterSecurity/Decepticon",
+      "d": "Autonomous Hacking Agent for Red Team",
+      "s": 21709,
+      "gain": 9491,
+      "ratio": 43.7,
+      "l": "Python",
+      "t": [
+        "agent",
+        "ai",
+        "cybersecurity",
+        "hacking",
+        "langchain",
+        "langgraph",
+        "llm",
+        "generative-ai"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "heygen-com/hyperframes",
+      "d": "Open-source AI video editor: edit your footage, create and remake any video with Claude Code, Codex or HyperFrames Studio app. Write HTML, render MP4. By HeyGen.",
+      "s": 111508,
+      "gain": 9437,
+      "ratio": 8.5,
+      "l": "TypeScript",
+      "t": [
+        "ai",
+        "animation",
+        "ffmpeg",
+        "gsap",
+        "html",
+        "mcp",
+        "puppeteer",
+        "rendering"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "mattpocock/skills",
+      "d": "Skills for Real Engineers. Straight from my .agents directory.",
+      "s": 354536,
+      "gain": 7773,
+      "ratio": 2.2,
+      "l": "Shell",
+      "t": [],
+      "gsrc": "page"
+    },
+    {
+      "n": "DietrichGebert/ponytail",
+      "d": "Makes your AI agent think like the laziest senior dev in the room. The best code is the code you never wrote.",
+      "s": 217710,
+      "gain": 5590,
+      "ratio": 2.6,
+      "l": "JavaScript",
+      "t": [
+        "agent-skills",
+        "ai-agents",
+        "claude",
+        "claude-code",
+        "claude-code-plugin",
+        "cursor-rules",
+        "developer-tools",
+        "llm"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "mksglu/context-mode",
+      "d": "Free, local plugin that keeps tool output out of your coding agent's context window. Sandbox and SQLite FTS5 search, 99% fewer bytes in context. Works with Claude Code, Codex, Pi, OMP, OpenCode, Gemini CLI, Copilot CLI and 4 more agents. Ze",
+      "s": 43634,
+      "gain": 4725,
+      "ratio": 10.8,
+      "l": "JavaScript",
+      "t": [
+        "claude",
+        "claude-code",
+        "claude-code-plugins",
+        "mcp",
+        "skills",
+        "codex",
+        "copilot",
+        "opencode"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "Niko1221/Strata",
+      "d": "Big AI models on any consumer hardware: one-click install for Windows / Linux / Mac. Strata inference engine supports all Intel, AMD, Nvidia and Apple hardware.",
+      "s": 67292,
+      "gain": 4537,
+      "ratio": 6.7,
+      "l": "C++",
+      "t": [],
+      "gsrc": "page"
+    },
+    {
+      "n": "magnitudedev/magnitude",
+      "d": "Open source inference engine that spreads models across your GPU, RAM, and SSD so they run on everyday Macs and PCs. Works on Apple Silicon, NVIDIA, AMD, Intel, or just a CPU.",
+      "s": 23783,
+      "gain": 4510,
+      "ratio": 19.0,
+      "l": "Rust",
+      "t": [],
+      "gsrc": "page"
+    },
+    {
+      "n": "shanraisshan/claude-code-best-practice",
+      "d": "from vibe coding to agentic engineering - practice makes claude perfect",
+      "s": 74778,
+      "gain": 4495,
+      "ratio": 6.0,
+      "l": "HTML",
+      "t": [
+        "claude-ai",
+        "claude-code",
+        "best-practices",
+        "claude",
+        "claude-code-best-practices",
+        "agentic-engineering",
+        "anthropic",
+        "claude-code-agents"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "Leonxlnx/cinetic",
+      "d": "Cinematic launch films and motion design from code, directed by your coding agent.",
+      "s": 8559,
+      "gain": 4287,
+      "ratio": 50.1,
+      "l": "TypeScript",
+      "t": [
+        "agent-skills",
+        "claude-code",
+        "claude-skills",
+        "launch-video",
+        "motion-design",
+        "remotion"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "openai/plugins",
+      "d": "OpenAI Plugins",
+      "s": 12594,
+      "gain": 3746,
+      "ratio": 29.7,
+      "l": "JavaScript",
+      "t": [],
+      "gsrc": "page"
+    },
+    {
+      "n": "NousResearch/hermes-agent",
+      "d": "The agent that grows with you",
+      "s": 275175,
+      "gain": 3706,
+      "ratio": 1.3,
+      "l": "Python",
+      "t": [
+        "ai",
+        "ai-agent",
+        "ai-agents",
+        "llm",
+        "anthropic",
+        "chatgpt",
+        "claude",
+        "claude-code"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "horizon-rust/horizon",
+      "d": "Minecraft 26.3 rewritten in Rust.",
+      "s": 15553,
+      "gain": 3324,
+      "ratio": 21.4,
+      "l": "Rust",
+      "t": [
+        "game-engine",
+        "linux",
+        "minecraft",
+        "reimplementation",
+        "rust",
+        "vulkan",
+        "wgpu",
+        "gamedev"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "tt-a1i/archify",
+      "d": "Turn any idea, plan, or codebase into an interactive diagram or one-page answer: 10 diagram types, Architecture Diagnosis, Story video and PR walkthroughs. An Agent Skill for Claude Code, Codex, Cursor and more.",
+      "s": 112992,
+      "gain": 3225,
+      "ratio": 2.9,
+      "l": "JavaScript",
+      "t": [
+        "architecture-diagram",
+        "developer-tools",
+        "system-design",
+        "agent-skills",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "dsh-plugin"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "danieldaeschle/rusty-teams",
+      "d": "A fast, native Microsoft Teams chat client.",
+      "s": 3639,
+      "gain": 2870,
+      "ratio": 78.9,
+      "l": "Rust",
+      "t": [
+        "artcraft",
+        "gpui",
+        "ms-teams",
+        "rust"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "google-research/harness2",
+      "d": "",
+      "s": 31711,
+      "gain": 2277,
+      "ratio": 7.2,
+      "l": "Python",
+      "t": [],
+      "gsrc": "page"
+    },
+    {
+      "n": "RinDig/icm-architect",
+      "d": "Agent skill: design any process, idea, or problem into an ICM workspace (folder structure as agent architecture), or restructure an existing folder into one",
+      "s": 14481,
+      "gain": 2255,
+      "ratio": 15.6,
+      "l": "Python",
+      "t": [],
+      "gsrc": "page"
+    },
+    {
+      "n": "realidkroo/Mochy-Music",
+      "d": "A modern, cool, sleek music player. made with <3",
+      "s": 9736,
+      "gain": 2246,
+      "ratio": 23.1,
+      "l": "Kotlin",
+      "t": [
+        "music",
+        "music-player",
+        "player",
+        "player-video",
+        "players"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "jesdga95/basalt",
+      "d": "Local inference engine optimized for NVIDIA Blackwell",
+      "s": 9126,
+      "gain": 2155,
+      "ratio": 23.6,
+      "l": "C++",
+      "t": [
+        "blackwell",
+        "cuda",
+        "llm-inference",
+        "local-llm",
+        "moe",
+        "nvidia"
+      ],
+      "gsrc": "page"
+    }
+  ]
+}

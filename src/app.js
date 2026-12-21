@@ -139,12 +139,18 @@ function catName(id){ const c = DATA.cats.find(x => x.id === id); return c ? t(c
 
 /* ---------- progressive chunk loading (sharded builds only) ---------- */
 const CHUNK_SIZE = 250;
+// The HTML pins a content-addressed data directory. Falling back to the
+// legacy unversioned path also serves single-file builds (which never load chunks).
+const DATA_BASE = (() => {
+  const m = document.querySelector('meta[name="starscope-data-base"]');
+  return m && /^data\/[a-f0-9]{12}\/$/.test(m.content) ? m.content : 'data/';
+})();
 function loadedChunkCount(){ return (window.REPOS_CHUNKS || []).filter(Boolean).length; }
 function ensureChunk(i){
   return new Promise(resolve => {
     if (!SHARDED || i < loadedChunkCount()){ resolve(); return; }
     const s = document.createElement('script');
-    s.src = 'data/repos-' + i + '.js';
+    s.src = DATA_BASE + 'repos-' + i + '.js';
     s.onload = () => {
       DATA.repos = (window.REPOS_CHUNKS || []).filter(Boolean).flat();
       ALLROWS = allRows();

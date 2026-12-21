@@ -13,6 +13,7 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 spec = importlib.util.spec_from_file_location(
     "build_github_explorer", os.path.join(ROOT, "build_github_explorer.py"))
 bge = importlib.util.module_from_spec(spec)

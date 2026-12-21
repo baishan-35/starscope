@@ -41,6 +41,7 @@ Env
                     for local builds / share links so no wrong canonical leaks.
 """
 import html as html_lib
+import hashlib
 import json
 import os
 import re
@@ -51,6 +52,9 @@ import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
+from email.utils import format_datetime
+
+import site_content as sc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "src")
@@ -628,7 +632,7 @@ def record_history(history, base, trending, newstars, now_ts):
 def main():
     print("proxy: %s | token: %s | curl: %s | ci: %s" % (
         PROXY or "direct", "yes" if TOKEN else "no", CURL, CI), flush=True)
-    for f in ("index.template.html", "tokens.css", "app.css", "app.js", "monitor.js", "i18n.js", "favicon.svg", "favicon.ico", "og-image.png"):
+    for f in ("index.template.html", "tokens.css", "app.css", "pages.css", "app.js", "monitor.js", "i18n.js", "favicon.svg", "favicon.ico", "og-image.png"):
         if not os.path.exists(os.path.join(SRC, f)):
             raise SystemExit("Missing source file: src/" + f)
 
@@ -669,6 +673,30 @@ def main():
             print("  Keeping the previous published snapshot; nothing overwritten.", flush=True)
             sys.exit(2 if CI else 0)
         print("  No previous snapshot exists; building this one anyway.", flush=True)
+
+    # Brand safety before anything is published. The raw fetch stays in the
+    # local cache (useful for auditing the filter); every public artifact --
+    # payload, history, topics, RSS and static pages -- is built from the
+    # screened lists only. Reassigning fresh containers never edits the cache.
+    blocked_total = 0
+
+    def public_rows(rows):
+        nonlocal blocked_total
+        kept = []
+        for rec in rows:
+            if sc.is_sensitive(rec):
+                blocked_total += 1
+                print("  content screen: omitted %s" % rec.get("n"), flush=True)
+            else:
+                kept.append(rec)
+        return kept
+
+    base = public_rows(base)
+    trending = {key: public_rows(rows) for key, rows in trending.items()}
+    newstars = {key: public_rows(rows) for key, rows in newstars.items()}
+    print("  content screen: %d entries omitted from public output" % blocked_total, flush=True)
+    if not base or not trending.get("weekly"):
+        raise SystemExit("Content screen left no publishable snapshot; refusing to build.")
 
     cache["v"] = CACHE_VERSION
     with open(CACHE, "w", encoding="utf-8", newline="\n") as fh:
@@ -809,12 +837,38 @@ def main():
 
     tpl = read_src("index.template.html")
     tokens = read_src("tokens.css")
-    css = tokens + "\n\n" + read_src("app.css")
+    css = tokens + "\n\n" + read_src("app.css") + "\n\n" + read_src("pages.css")
     js = read_src("app.js")
     monitor = read_src("monitor.js")
     i18n = read_src("i18n.js")
     favicon = read_src("favicon.svg")
     fav_data = "data:image/svg+xml," + quote(favicon, safe="")
+
+    def short_hash(data):
+        if isinstance(data, str):
+            data = data.encode("utf-8")
+        return hashlib.sha256(data).hexdigest()[:10]
+
+    # Every immutable response is addressed by its content. An unversioned
+    # app.js with max-age=31536000 left returning readers on the old bundle
+    # even after a successful deployment; changing the URL makes releases
+    # atomic from the browser's and the edge cache's point of view.
+    css_name = "app.%s.css" % short_hash(css)
+    js_name = "app.%s.js" % short_hash(js)
+    monitor_name = "monitor.%s.js" % short_hash(monitor)
+    i18n_name = "i18n.%s.js" % short_hash(i18n)
+    with open(os.path.join(SRC, "og-image.png"), "rb") as fh:
+        og_bytes = fh.read()
+    og_name = "og-image.%s.png" % short_hash(og_bytes)
+    json_compact = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    data_digest = hashlib.sha256()
+    data_digest.update(json_compact(meta_payload).encode("utf-8"))
+    data_digest.update(json_compact(momentum_payload).encode("utf-8"))
+    for chunk in repo_chunks:
+        data_digest.update(json_compact(chunk).encode("utf-8"))
+    data_version = data_digest.hexdigest()[:12]
+    data_base = "data/%s/" % data_version
+    build_id = short_hash("|".join([css_name, js_name, monitor_name, i18n_name, og_name, data_version]))
 
     # Runtime monitor: shipped linked on the site, inlined in the single file.
     # With SITE_URL configured the site build points the monitor at the
@@ -824,7 +878,7 @@ def main():
     # runs from file:// where no origin and no endpoint exist.
     report_url = "/api/errors" if SITE_URL else ""
     monitor_cfg = '<script>window.__ERROR_REPORT_URL__="%s";</script>' % report_url
-    site_monitor = monitor_cfg + '<script src="assets/monitor.js"></script>'
+    site_monitor = monitor_cfg + '<script src="assets/%s"></script>' % monitor_name
     single_monitor = '<script>window.__ERROR_REPORT_URL__="";</script>' + "<script>\n" + monitor + "\n</script>"
 
     def esc(value):
@@ -843,15 +897,20 @@ def main():
             '<meta name="twitter:title" content="%s">' % esc(SEO_TITLE),
             '<meta name="twitter:description" content="%s">' % esc(SEO_DESC),
         ]
+        if include_canonical:
+            lines += [
+                '<meta name="starscope-build" content="%s">' % esc(build_id),
+                '<meta name="starscope-data-base" content="%s">' % esc(data_base),
+            ]
         if SITE_URL and include_canonical:
             lines += [
                 '<link rel="canonical" href="%s/">' % esc(SITE_URL),
                 '<meta property="og:url" content="%s/">' % esc(SITE_URL),
-                '<meta property="og:image" content="%s/assets/og-image.png">' % esc(SITE_URL),
+                '<meta property="og:image" content="%s/assets/%s">' % (esc(SITE_URL), esc(og_name)),
                 '<meta property="og:image:width" content="1200">',
                 '<meta property="og:image:height" content="630">',
                 '<meta property="og:image:alt" content="Starscope · GitHub 项目雷达">',
-                '<meta name="twitter:image" content="%s/assets/og-image.png">' % esc(SITE_URL),
+                '<meta name="twitter:image" content="%s/assets/%s">' % (esc(SITE_URL), esc(og_name)),
                 '<link rel="alternate" hreflang="zh-CN" href="%s/">' % esc(SITE_URL),
                 '<link rel="alternate" hreflang="en" href="%s/en/">' % esc(SITE_URL),
                 '<link rel="alternate" hreflang="x-default" href="%s/">' % esc(SITE_URL),
@@ -1133,45 +1192,43 @@ __STYLE__
                     .replace("__STYLE__", page_style())
                     .replace("__TIME__", esc(generated)))
 
-    def build_rss(trending, generated):
-        """Weekly-gain digest feed. RSS items need absolute links, so this is
-        only emitted for a configured public origin (same rule as sitemap)."""
+    def build_rss(issues, generated):
+        """One feed item per frozen weekly issue, linking to its own on-site
+        report. Rebuilding the home page never re-dates old issues."""
         if not SITE_URL:
             return ""
-        def xesc(s):
-            return (str(s or "").replace("&", "&amp;").replace("<", "&lt;")
-                    .replace(">", "&gt;").replace('"', "&quot;"))
-        pub_str = datetime.now(timezone(timedelta(hours=8))).strftime(
-            "%a, %d %b %Y %H:%M:%S +0800")
-        items = []
-        for rec in sorted(trending.get("weekly", []),
-                          key=lambda r: -r["gain"])[:30]:
-            link = "https://github.com/" + rec["n"]
-            title = "%s（本周 +%%d 星）" % rec["n"] % (rec.get("gain") or 0)
-            desc = "%s — ★ %s · 本周 +%d · 涨幅 %s%%" % (
-                rec.get("d") or "（无简介）", format(rec.get("s") or 0, ","),
-                rec.get("gain") or 0, rec.get("ratio") or 0)
-            items += [
+        root = SITE_URL.rstrip("/")
+        entries, latest = [], ""
+        for issue in issues:
+            public = sc.weekly_public(issue)
+            if not public["items"]:
+                continue
+            iso = issue["issue"]
+            link = "%s/weekly/%s/" % (root, iso)
+            pub = format_datetime(datetime.fromisoformat(issue["published_at"]))
+            latest = max(latest, pub)
+            entries += [
                 "    <item>",
-                "      <title>%s</title>" % xesc(title),
-                "      <link>%s</link>" % xesc(link),
-                '      <guid isPermaLink="true">%s</guid>' % xesc(link),
-                "      <description>%s</description>" % xesc(desc),
-                "      <pubDate>%s</pubDate>" % pub_str,
+                "      <title>%s</title>" % esc(issue.get("title") or "Starscope 开源周报"),
+                "      <link>%s</link>" % esc(link),
+                '      <guid isPermaLink="true">%s</guid>' % esc(link),
+                "      <description>%s</description>" % esc(issue.get("summary") or ""),
+                "      <pubDate>%s</pubDate>" % pub,
+                "      <category>GitHub 周报</category>",
                 "    </item>",
             ]
         return "\n".join([
             '<?xml version="1.0" encoding="UTF-8"?>',
             '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
             "  <channel>",
-            "    <title>Starscope · 每周涨势精选</title>",
-            "    <link>%s/</link>" % xesc(SITE_URL),
-            "    <description>%s</description>" % xesc(SEO_DESC),
+            "    <title>Starscope · 每周涨势观察</title>",
+            "    <link>%s/weekly/</link>" % esc(root),
+            "    <description>%s</description>" % esc("每周一期：从 GitHub 周增星标信号里，挑出值得开发者进一步了解的开源项目。"),
             "    <language>zh-CN</language>",
             "    <ttl>360</ttl>",
-            "    <lastBuildDate>%s</lastBuildDate>" % pub_str,
-            '    <atom:link href="%s/rss.xml" rel="self" type="application/rss+xml"/>' % xesc(SITE_URL),
-        ] + items + ["  </channel>", "</rss>"]) + "\n"
+            "    <lastBuildDate>%s</lastBuildDate>" % (latest or format_datetime(datetime.fromisoformat(generated))),
+            '    <atom:link href="%s/rss.xml" rel="self" type="application/rss+xml"/>' % esc(root),
+        ] + entries + ["  </channel>", "</rss>"]) + "\n"
 
     def fill(style_block, data_block, app_block, icon_block, seo, monitor_block, rss_link="", adsense_block=""):
         return (tpl.replace("__STYLE_BLOCK__", style_block)
@@ -1184,22 +1241,25 @@ __STYLE__
                    .replace("__RSS_LINK__", rss_link)
                    .replace("__TIME__", now))
 
-    # 1) Standalone tool site: linked assets, works over http and file:// alike.
+    # 1) Standalone tool site. Every generated directory is rebuilt from
+    # scratch so an interrupted build can never leave a half-old asset set.
+    sc.OG_IMAGE_NAME = og_name
     for sub in ("assets", "data"):
-        os.makedirs(os.path.join(SITE, sub), exist_ok=True)
-    # Disable Jekyll so GitHub Pages serves assets/data verbatim (no underscore
-    # rewriting) and never injects its own default theme.
+        sub_dir = os.path.join(SITE, sub)
+        if os.path.isdir(sub_dir):
+            shutil.rmtree(sub_dir)
+        os.makedirs(sub_dir)
     with open(os.path.join(SITE, ".nojekyll"), "w", encoding="utf-8") as fh:
         fh.write("")
-    rss_link = ('<li data-i18n="footer.rss"><a href="rss.xml" target="_blank" rel="noopener">RSS 订阅 · 每周涨势精选</a></li>'
+    rss_link = ('<li data-i18n="footer.rss"><a href="rss.xml" target="_blank" rel="noopener">RSS 订阅 · 每周涨势观察</a></li>'
                 if SITE_URL else "")
     site_index = fill(
-        '<link rel="stylesheet" href="assets/app.css">',
-        '<script defer src="data/snapshot.js"></script>'
-        '<script defer src="data/momentum.js"></script>'
-        '<script defer src="data/repos-0.js"></script>',
-        '<script defer src="assets/i18n.js"></script>'
-        '<script defer src="assets/app.js"></script>',
+        '<link rel="stylesheet" href="/assets/%s">' % css_name,
+        '<script defer src="%ssnapshot.js"></script>' % data_base
+        + '<script defer src="%smomentum.js"></script>' % data_base
+        + '<script defer src="%srepos-0.js"></script>' % data_base,
+        '<script defer src="assets/%s"></script>' % i18n_name
+        + '<script defer src="assets/%s"></script>' % js_name,
         '<link rel="icon" href="favicon.ico" sizes="any">'
         '<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">',
         seo_meta(True),
@@ -1208,13 +1268,93 @@ __STYLE__
         adsense_block=ADSENSE_SNIPPET,
     )
     with open(os.path.join(SITE, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+        # Real first-paint values for no-JS readers and crawlers. The app
+        # replaces these same nodes with identical snapshot-derived values.
+        daily_gains = [r.get("gain") or 0 for r in trending.get("daily", [])[:24]]
+        peak_gain = max(daily_gains + [1])
+        initial_values = {
+            "heroPeak": "峰值 +%s / 今日" % format(peak_gain, ","),
+            "kpiRepos": format(len(base), ","),
+            "kpiTrending": format(sum(len(v) for v in trending.values()), ","),
+            "kpiTopics": format(len(topics), ","),
+            "kpiCats": format(len([c for c in payload["cats"] if c.get("id") != "all"]), ","),
+            "caveatCount": format(len(base), ","),
+        }
+        for element_id, text in initial_values.items():
+            site_index = re.sub(r'(id="%s">)—(<)' % re.escape(element_id),
+                                lambda m, value=text: m.group(1) + value + m.group(2), site_index)
         fh.write(site_index)
-    with open(os.path.join(SITE, "catalogue.html"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(build_catalogue(base, payload["cats"], now))
 
-    # Crawlable topic pages + English landing. Both are plain HTML so crawlers
-    # and no-JS visitors see real content; the interactive app stays unchanged.
-    top_topics = topics[:40]
+    curation = sc.load_curation(HERE)
+    now_dt = datetime.now(timezone(timedelta(hours=8)))
+    site_kw = dict(css_href="/assets/%s" % css_name, site_url=SITE_URL,
+                   adsense=ADSENSE_SNIPPET, curation=curation)
+
+    # --- Weekly reports. The first build of an ISO week freezes one digest;
+    # later builds re-render that same digest under the same URL. Never
+    # regenerate an existing issue from newer numbers.
+    weekly_dir = os.path.join(HERE, "weekly")
+    os.makedirs(weekly_dir, exist_ok=True)
+    issue_id, _week_num = sc.week_identifier(now_dt)
+    issue_file = os.path.join(weekly_dir, issue_id + ".json")
+    if not os.path.exists(issue_file):
+        digest = sc.make_weekly_digest(trending.get("weekly", []), now,
+                                        now_dt.replace(microsecond=0).isoformat(),
+                                        limit=20, sample_size=len(trending.get("weekly", [])))
+        with open(issue_file, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(digest, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+        print("  weekly: froze %s (%d items)" % (issue_id, len(digest["items"])), flush=True)
+    issues = []
+    for fn in sorted(os.listdir(weekly_dir)):
+        if re.fullmatch(r"\d{4}-W\d{2}\.json", fn):
+            item = sc.load_json(os.path.join(weekly_dir, fn), None)
+            if item and item.get("items"):
+                issues.append(item)
+    if not issues:
+        raise SystemExit("No published weekly issue available; refusing to build.")
+    issues.sort(key=lambda d: d.get("published_at", ""), reverse=True)
+    weekly_dir_out = os.path.join(SITE, "weekly")
+    if os.path.isdir(weekly_dir_out):
+        shutil.rmtree(weekly_dir_out)
+    os.makedirs(weekly_dir_out)
+    weekly_urls = [("/weekly/", "weekly", "0.8")]
+    for digest in issues:
+        iso = digest["issue"]
+        page_dir = os.path.join(weekly_dir_out, iso)
+        os.makedirs(page_dir, exist_ok=True)
+        public = sc.weekly_public(digest)
+        if not public["items"]:
+            continue
+        with open(os.path.join(page_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(sc.render_weekly(digest, **site_kw))
+        weekly_urls.append(("/weekly/%s/" % iso, "never", "0.7"))
+    with open(os.path.join(weekly_dir_out, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(sc.render_weekly_index(issues, **site_kw))
+
+    # --- Static Top-100 directory, topic hub/pages and a real English page.
+    with open(os.path.join(SITE, "catalogue.html"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(sc.render_catalogue(sorted(base, key=lambda r: -(r.get("s") or 0))[:100],
+                                     payload["cats"], now, updated=now_dt.isoformat(timespec="seconds"), **site_kw))
+    top_topics = list(topics[:40])
+    # Curated guides must not be orphaned from the topic graph. If a guide's
+    # tags do not overlap the 40 largest topics, add its strongest matching
+    # topic so readers can move both ways: topic -> guide and guide -> topic.
+    covered_topic = {item["t"].lower() for item in top_topics}
+    topic_rank = {str(item["t"]).lower(): i for i, item in enumerate(topics)}
+    by_lower = {r["n"].lower(): r for r in base}
+    for guide_name in curation["projects"]:
+        guide_repo = by_lower.get(guide_name)
+        if not guide_repo:
+            continue
+        guide_tags = {str(t).lower() for t in (guide_repo.get("t") or [])}
+        if guide_tags & covered_topic:
+            continue
+        candidates = [topic_rank[t] for t in guide_tags if t in topic_rank]
+        if candidates:
+            extra = topics[min(candidates)]
+            top_topics.append(extra)
+            covered_topic.add(extra["t"].lower())
     tag_dir = os.path.join(SITE, "tags")
     if os.path.isdir(tag_dir):
         shutil.rmtree(tag_dir)
@@ -1227,8 +1367,11 @@ __STYLE__
             continue
         used_slugs.add(slug)
         topic_slugs[topic] = slug
+    topic_lower = {t.lower(): (t, s) for t, s in topic_slugs.items()}
     with open(os.path.join(tag_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(build_tag_hub(top_topics, now, topic_slugs))
+        fh.write(sc.render_tag_hub([(item["t"], item["n"], topic_slugs[item["t"]])
+                                    for item in top_topics if item["t"] in topic_slugs],
+                                   now, topic_slugs=topic_slugs, **site_kw))
     for topic, slug in topic_slugs.items():
         needle = topic.lower()
         rows = [r for r in base if needle in [str(t).lower() for t in (r.get("t") or [])]]
@@ -1236,16 +1379,73 @@ __STYLE__
             continue
         page_dir = os.path.join(tag_dir, slug)
         os.makedirs(page_dir, exist_ok=True)
-        page_path = "/tags/%s/" % slug
+        overlap = Counter()
+        for r in rows:
+            for tt in set(str(t).lower() for t in (r.get("t") or [])):
+                if tt != needle and tt in topic_lower:
+                    overlap[topic_lower[tt][0]] += 1
+        related = [(name, count, topic_slugs[name]) for name, count in overlap.most_common(6)]
         with open(os.path.join(page_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(build_tag_page(topic, rows, now, page_path))
-        tag_urls.append((page_path, "weekly", "0.6"))
+            fh.write(sc.render_tag_page(topic, rows, now, slug=slug, related=related,
+                                         total=len(rows), **site_kw))
+        tag_urls.append(("/tags/%s/" % slug, "weekly", "0.6"))
+    en_stats = {"projects": len(base), "stars": sum(r.get("s") or 0 for r in base), "tags": len(topics)}
     en_dir = os.path.join(SITE, "en")
     os.makedirs(en_dir, exist_ok=True)
     with open(os.path.join(en_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(build_english(now))
-    shutil.copyfile(os.path.join(SRC, "og-image.png"),
-                    os.path.join(SITE, "assets", "og-image.png"))
+        fh.write(sc.render_english({"stats": en_stats}, generated=now, **site_kw))
+
+    # --- Curated Chinese project guides. Only projects with an editor-written
+    # summary are published: no auto-translated thin pages for the other 2000.
+    project_dir = os.path.join(SITE, "p")
+    if os.path.isdir(project_dir):
+        shutil.rmtree(project_dir)
+    project_urls = []
+    for name_lower, note in curation["projects"].items():
+        if not str((note or {}).get("summary", "")).strip():
+            continue
+        repo = by_lower.get(name_lower)
+        if not repo:
+            print("  curation: skipped %s (not in screened snapshot)" % name_lower, flush=True)
+            continue
+        name = repo["n"]
+        signals = []
+        for period in PERIODS:
+            hit = next((r for r in trending.get(period["id"], []) if r["n"] == name), None)
+            if hit and hit.get("gain") is not None:
+                ratio_txt = (" · 约为当前星标 %.2f%%" % hit["ratio"]) if hit.get("ratio") is not None else ""
+                signals.append((period["name"], "+%s 星%s" % (format(hit["gain"], ","), ratio_txt)))
+        if isinstance(repo.get("n30"), int):
+            signals.append(("近 30 天净增（Starscope 历史差分）", "%+d 星" % repo["n30"]))
+        my_tags = set(str(t).lower() for t in (repo.get("t") or []))
+        my_cats = set(repo.get("cats") or [])
+        scored = []
+        for other in base:
+            if other["n"] == name:
+                continue
+            other_tags = set(str(t).lower() for t in (other.get("t") or []))
+            shared = len(my_tags & other_tags)
+            if not shared:
+                continue
+            score = shared * 3 + len(my_cats & set(other.get("cats") or []))
+            scored.append((score, other.get("s") or 0, other))
+        scored.sort(key=lambda z: (z[0], z[1]), reverse=True)
+        related = [z[2] for z in scored[:3]]
+        topic_links = [topic_lower[t][1] for t in my_tags if t in topic_lower]
+        # topic_links pairs are (repo-tag, slug), renderer looks up by visible tag.
+        visible_links = [(next((str(x) for x in (repo.get("t") or []) if str(x).lower() == t), t), slug)
+                         for t in my_tags if t in topic_lower for slug in [topic_lower[t][1]]]
+        page_html = sc.render_project(repo, note, signals=signals, related=related,
+                                      generated=now, topic_links=visible_links,
+                                      modified=now_dt.isoformat(timespec="seconds"), **site_kw)
+        page_path = sc.project_path(name)
+        # project_path already includes the /p/ prefix; SITE is its root.
+        page_dir = os.path.join(SITE, *[part for part in page_path.strip("/").split("/")])
+        os.makedirs(page_dir, exist_ok=True)
+        with open(os.path.join(page_dir, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(page_html)
+        project_urls.append((page_path, "weekly", "0.7"))
+    shutil.copyfile(os.path.join(SRC, "og-image.png"), os.path.join(SITE, "assets", og_name))
     # Without a 404.html, Cloudflare Pages falls back to SPA behaviour and
     # answers unknown URLs with 200 + the homepage (a soft 404). Shipping one
     # makes Pages return a real 404 status for those URLs.
@@ -1284,7 +1484,7 @@ a:focus-visible{outline:2px solid #79c0ff;outline-offset:3px}
 </html>
 """
     with open(os.path.join(SITE, "404.html"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(not_found)
+        fh.write(sc.render_404(css_href="/assets/%s" % css_name, adsense=ADSENSE_SNIPPET))
 
     # Static privacy policy: AdSense review expects cookie/ad disclosures on a
     # page that is reachable from the site. Linked from the footer on the
@@ -1387,13 +1587,16 @@ ul{padding-left:1.4rem}
         "version": 1,
         "include": ["/", "/index.html", "/catalogue", "/catalogue.html",
                     "/privacy", "/privacy.html", "/en", "/en/", "/en/index.html",
-                    "/tags", "/tags/", "/tags/index.html", "/tags/*", "/api/*"],
-        "exclude": [],
+                    "/tags", "/tags/", "/tags/index.html", "/tags/*", "/api/*",
+                    "/weekly", "/weekly/*", "/p/*"],
+        # Content-addressed bundles never need a Function invocation.
+        "exclude": ["/assets/*", "/data/*", "/favicon.ico", "/og-image.png",
+                    "/rss.xml", "/robots.txt", "/sitemap.xml"],
     }
     with open(os.path.join(SITE, "_routes.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(routes, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
-    rss_xml = build_rss(trending, now)
+    rss_xml = build_rss(issues, now)
     if rss_xml:
         with open(os.path.join(SITE, "rss.xml"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(rss_xml)
@@ -1401,15 +1604,19 @@ ul{padding-left:1.4rem}
         stale = os.path.join(SITE, "rss.xml")
         if os.path.exists(stale):
             os.remove(stale)   # never ship an rss pointing at a stale origin
-    robots = "User-agent: *\nAllow: /\n"
+    robots = "User-agent: *\nAllow: /\nDisallow: /api/\n"
     if SITE_URL:
         robots += "Sitemap: %s/sitemap.xml\n" % SITE_URL
-        today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+        today = now_dt.strftime("%Y-%m-%d")
         urls = [("/", "daily", "1.0"), ("/catalogue", "daily", "0.8"),
-                ("/en/", "weekly", "0.7"), ("/tags/", "weekly", "0.7")] + tag_urls
+                ("/en/", "weekly", "0.7"), ("/tags/", "weekly", "0.7")] + tag_urls + weekly_urls + project_urls
         sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+        seen_locs = set()
         for path, freq, prio in urls:
+            if path in seen_locs:
+                continue
+            seen_locs.add(path)
             sitemap += ["  <url>", "    <loc>%s%s</loc>" % (esc(SITE_URL), path),
                         "    <lastmod>%s</lastmod>" % today,
                         "    <changefreq>%s</changefreq>" % freq,
@@ -1424,14 +1631,9 @@ ul{padding-left:1.4rem}
             os.remove(stale)
     with open(os.path.join(SITE, "robots.txt"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(robots)
-    with open(os.path.join(SITE, "assets", "app.css"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(css)
-    with open(os.path.join(SITE, "assets", "app.js"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(js)
-    with open(os.path.join(SITE, "assets", "monitor.js"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(monitor)
-    with open(os.path.join(SITE, "assets", "i18n.js"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(i18n)
+    for asset_name, asset_body in ((css_name, css), (js_name, js), (monitor_name, monitor), (i18n_name, i18n)):
+        with open(os.path.join(SITE, "assets", asset_name), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(asset_body)
     # Pages Function: same-origin error-report sink. Copied verbatim into
     # site/functions so `wrangler pages deploy site` picks it up as a route
     # (POST/GET /api/errors). Regenerated from source on every build.
@@ -1451,19 +1653,25 @@ ul{padding-left:1.4rem}
     # Browsers request /favicon.ico at the site root even when an SVG icon is
     # declared; ship a real ICO so it never produces a 404.
     shutil.copyfile(os.path.join(SRC, "favicon.ico"), os.path.join(SITE, "favicon.ico"))
-    with open(os.path.join(SITE, "data", "snapshot.js"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("window.SNAPSHOT = "
-                 + json.dumps(meta_payload, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-                 + ";\n")
-    with open(os.path.join(SITE, "data", "momentum.js"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("window.SNAPSHOT_MOMENTUM = "
-                 + json.dumps(momentum_payload, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-                 + ";\n")
+    versioned_data = os.path.join(SITE, "data", data_version)
+    os.makedirs(versioned_data, exist_ok=True)
+    with open(os.path.join(versioned_data, "snapshot.js"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("window.SNAPSHOT = " + json_compact(meta_payload) + ";\n")
+    with open(os.path.join(versioned_data, "momentum.js"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("window.SNAPSHOT_MOMENTUM = " + json_compact(momentum_payload) + ";\n")
     for i, chunk in enumerate(repo_chunks):
-        with open(os.path.join(SITE, "data", "repos-%d.js" % i), "w", encoding="utf-8", newline="\n") as fh:
+        with open(os.path.join(versioned_data, "repos-%d.js" % i), "w", encoding="utf-8", newline="\n") as fh:
             fh.write("window.REPOS_CHUNKS=window.REPOS_CHUNKS||[];window.REPOS_CHUNKS[%d]=" % i
-                     + json.dumps(chunk, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-                     + ";\n")
+                     + json_compact(chunk) + ";\n")
+    build_meta = {"build_id": build_id, "built_at": now, "data_base": data_base, "data_version": data_version,
+                  "assets": {"css": "assets/" + css_name, "js": "assets/" + js_name, "i18n": "assets/" + i18n_name,
+                             "monitor": "assets/" + monitor_name, "og": "assets/" + og_name},
+                  "counts": {"projects": len(base), "tags": len(topics), "chunks": len(repo_chunks),
+                             "weekly_issues": len(issues), "project_guides": len(project_urls),
+                             "topic_pages": len(tag_urls), "filtered_entries": blocked_total}}
+    with open(os.path.join(SITE, "build.json"), "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(build_meta, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
 
     # Cloudflare Pages response headers for static assets. HTML pages get their
     # Content-Security-Policy per request from functions/_middleware.js: the
@@ -1480,10 +1688,16 @@ ul{padding-left:1.4rem}
         "  Cache-Control: public, max-age=31536000, immutable\n"
         "\n"
         "/data/*\n"
-        "  Cache-Control: public, max-age=21600\n"
+        "  Cache-Control: public, max-age=31536000, immutable\n"
         "\n"
         "/api/*\n"
         "  Cache-Control: no-store\n"
+        "\n"
+        "/build.json\n"
+        "  Cache-Control: no-store\n"
+        "\n"
+        "/rss.xml\n"
+        "  Cache-Control: public, max-age=300\n"
     )
     with open(os.path.join(SITE, "_headers"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(headers)
