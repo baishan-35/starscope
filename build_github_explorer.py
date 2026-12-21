@@ -1523,7 +1523,7 @@ ul{padding-left:1.4rem}
 <main>
   <div class="topbar"><span class="brand">Starscope</span><a href="/">← 返回 Starscope 首页</a></div>
   <h1>隐私政策</h1>
-  <p class="meta">更新日期：2026 年 12 月 16 日 · 适用网站：<a href="https://starscope.top/">starscope.top</a></p>
+  <p class="meta">更新日期：2026 年 12 月 22 日 · 适用网站：<a href="https://starscope.top/">starscope.top</a></p>
 
   <h2>概述</h2>
   <p>Starscope（下称“本站”或“我们”）是一个独立的 GitHub 项目发现工具，与 GitHub, Inc. 无隶属、授权或背书关系。本政策说明你访问本站时，我们如何处理与你有关的信息，以及你可以如何控制这些信息。</p>
@@ -1531,6 +1531,7 @@ ul{padding-left:1.4rem}
   <h2>我们收集和使用的信息</h2>
   <p><strong>本地存储。</strong>本站没有账号体系。主题、界面语言与收藏列表只保存在你浏览器的 localStorage 中，不会发送到本站服务器。</p>
   <p><strong>故障诊断。</strong>当页面发生脚本异常或数据分块加载失败时，本站会把错误类型、错误消息、页面路径、当前视角与浏览器标识（User-Agent）发送到本站同源的 <span class="code">/api/errors</span>，仅用于排查故障。这些请求不包含 Cookie、访问凭据或账号信息；单文件离线版不启用该上报。</p>
+  <p><strong>匿名使用统计。</strong>为了了解哪些内容被实际使用，交互式雷达会在你点击 GitHub 项目链接或站内 RSS 订阅链接时，向本站同源的 <span class="code">/api/events</span> 发送一个事件名称（“GitHub 外链点击”或“RSS 链接点击”）。服务端只按 UTC 日期累加这两类点击次数，保留 35 天；不存储 Cookie、访问凭据、账号信息、IP 地址、页面路径、来源页或浏览器标识。单文件离线版不发送此类统计。</p>
   <p><strong>标签探索。</strong>标签探索由你的浏览器直接向 GitHub 公开 API 发起匿名请求，本站不接收、不存储这些请求的内容或凭据。GitHub 可能按其自身隐私政策处理这些请求。</p>
   <p><strong>服务日志。</strong>本站托管在 Cloudflare Pages。Cloudflare 及本站可能记录访问日志（例如 IP 地址、浏览器标识、访问时间、请求网址与来源页），用于安全防护、故障排查和流量统计。</p>
 
@@ -1557,10 +1558,11 @@ ul{padding-left:1.4rem}
 
   <div class="en" lang="en">
     <h2>Privacy Policy (English)</h2>
-    <p>Last updated: December 16, 2026. This policy explains how Starscope (starscope.top) handles information when you visit. Starscope is an independent GitHub project discovery tool and is not affiliated with, authorized by, or endorsed by GitHub, Inc.</p>
+    <p>Last updated: December 22, 2026. This policy explains how Starscope (starscope.top) handles information when you visit. Starscope is an independent GitHub project discovery tool and is not affiliated with, authorized by, or endorsed by GitHub, Inc.</p>
     <h3>Information we process</h3>
     <p><strong>Local storage.</strong> We have no accounts. Your theme, interface language and favourites stay in your browser's localStorage and are not sent to our servers.</p>
     <p><strong>Diagnostics.</strong> If a script error or data-chunk failure occurs, the error type, message, page path, active view and browser user-agent are sent to this site's same-origin /api/errors endpoint solely to diagnose faults; no cookies, credentials or account data are included. The offline single-file build disables reporting.</p>
+    <p><strong>Aggregate usage signals.</strong> To learn which content is actually used, the interactive radar sends one event name ("GitHub outbound click" or "RSS link click") to this site's same-origin /api/events endpoint when you click a GitHub project link or the on-site RSS subscription link. The server only increments those two click totals by UTC date and keeps them for 35 days; it does not store cookies, credentials, accounts, IP addresses, page paths, referrers or browser identifiers for this purpose. The offline single-file build sends no such signals.</p>
     <p><strong>Tag exploration.</strong> Tag exploration sends anonymous requests straight from your browser to the public GitHub API. We do not receive or store those requests or any credentials; GitHub may process them under its own privacy policy.</p>
     <p><strong>Hosting logs.</strong> This site is hosted on Cloudflare Pages. Cloudflare and we may keep access logs (such as IP address, user-agent, time, requested URL and referrer) for security, troubleshooting and traffic statistics.</p>
     <h3>Advertising and third-party cookies</h3>

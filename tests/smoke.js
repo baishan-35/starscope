@@ -149,6 +149,9 @@ check(/#toastHost/.test(styles) && /toast--err/.test(styles), 'toast styles are 
 check(!/sendBeacon/.test(app), 'the app itself never beacons — only the monitor does');
 check(/worthBeaconing/.test(monitorSrc) && /rec\.page\s*=/.test(monitorSrc),
   'monitor filters beacon-worthy events and tags each record with its page');
+check(/STASCOPE_TRACK/.test(monitorSrc) && /\/api\/events/.test(monitorSrc)
+      && /github_out/.test(monitorSrc) && /rss_click/.test(monitorSrc),
+  'monitor emits allowlisted aggregate click signals to the same-origin events endpoint');
 
 /* ---- error-report endpoint (Tier B follow-up: Pages Function + KV) ---- */
 const fnSrc = read('functions/api/errors.js');

@@ -67,6 +67,7 @@ jobs:
           node tests/content-check.js
           node tests/contrast.js
           node tests/function-check.js
+          node tests/events-check.js
           node tests/shard-check.js
 
       # The first build of each ISO week freezes its report into weekly/.

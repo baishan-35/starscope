@@ -21,6 +21,44 @@
   var beaconCount = 0;
   window.__STASCOPE_ERRORS__ = buf;
   var reportUrl = window.__ERROR_REPORT_URL__ || '';
+  // Product analytics uses a separate aggregate-only endpoint. It is enabled
+  // only for the hosted build (offline single-file builds leave reportUrl "").
+  var eventsUrl = reportUrl ? reportUrl.replace(/\/api\/errors\/?$/, '/api/events') : '';
+  var TRACKED = { github_out: 1, rss_click: 1 };
+
+  /* Public, deliberately tiny hook: only allowlisted event names are sent.
+   * No page path, UA, referrer, cookie or identifier accompanies a signal. */
+  window.STASCOPE_TRACK = function (event) {
+    if (!eventsUrl || !TRACKED[event]) return false;
+    try {
+      var blob = new Blob([JSON.stringify({ event: event })], { type: 'application/json' });
+      if (navigator.sendBeacon && navigator.sendBeacon(eventsUrl, blob)) return true;
+      if (window.fetch) {
+        fetch(eventsUrl, { method: 'POST', credentials: 'same-origin', keepalive: true, body: blob })
+          .catch(function () {});
+        return true;
+      }
+    } catch (e) { /* analytics must never interfere with navigation */ }
+    return false;
+  };
+
+  /* One delegated capture listener covers server-rendered cards, links added
+   * later by the SPA, and keyboard activation (which also emits click). */
+  document.addEventListener('click', function (evt) {
+    try {
+      var el = evt.target;
+      while (el && el !== document && el.tagName !== 'A') el = el.parentNode;
+      if (!el || el.tagName !== 'A' || !el.href) return;
+      var url = new URL(el.href, location.href);
+      var host = url.hostname.toLowerCase();
+      if ((url.protocol === 'https:' || url.protocol === 'http:') &&
+          (host === 'github.com' || host === 'www.github.com')) {
+        window.STASCOPE_TRACK('github_out');
+      } else if (url.origin === location.origin && /\/rss\.xml$/i.test(url.pathname)) {
+        window.STASCOPE_TRACK('rss_click');
+      }
+    } catch (e) { /* ignore malformed or unusual link targets */ }
+  }, true);
 
   function view() {
     try {
