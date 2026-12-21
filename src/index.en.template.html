@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+__MONITOR_BLOCK__
+__ADSENSE_BLOCK__
+<title>Starscope · GitHub project radar</title>
+<meta name="description" content="按分类与标签浏览 GitHub 项目，已收录项目按星标与增量从高到低完整列出，顺着标签发现目录之外的工具。">
+<meta name="msvalidate.01" content="A4E8A3F242A40C12F2AADF32F7BF3E4B">
+<meta name="color-scheme" content="dark light">
+__SEO_BLOCK__
+__FAVICON_BLOCK__
+__STYLE_BLOCK__
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+
+<header class="site-header" id="siteHeader">
+  <div class="container nav">
+    <a class="nav__brand" href="#top" aria-label="Starscope home">
+      <span class="nav__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0A0A0B" stroke-width="2.2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"></circle><path d="M16.5 16.5 21 21"></path><path d="M11 7.5v7M7.5 11h7"></path>
+        </svg>
+      </span>
+      Starscope
+    </a>
+    <span class="nav__sub">GitHub project radar</span>
+    <nav class="nav__links" aria-label="Main navigation">
+      <a href="#explore">Browse</a>
+      <a href="#method">Methodology</a>
+      <a href="#about">About</a>
+    </nav>
+    <div class="nav__actions">
+      <span class="status-pill" title="Data snapshot time"><i class="status-pill__dot" aria-hidden="true"></i><span id="snapshotStatus">Loading…</span></span>
+      <button class="btn btn--ghost btn--icon" id="langToggle" type="button" aria-label="Switch language" title="Switch language">EN</button>
+      <button class="btn btn--ghost btn--icon" id="themeToggle" type="button" aria-label="Toggle light or dark theme" title="Toggle light or dark theme">◐</button>
+      <button class="btn btn--primary btn--sm" id="navTags" type="button">Tags</button>
+      <button class="nav__toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navMenu">☰</button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="navMenu" data-open="false">
+    <a href="#explore">Browse</a>
+    <a href="#method">Methodology</a>
+    <a href="#about">About</a>
+  </div>
+</header>
+
+<main id="main">
+  <span id="top"></span>
+
+  <!-- 1. HERO -->
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="container hero__grid">
+      <div>
+        <p class="eyebrow" data-reveal data-i18n="hero.eyebrow">GitHub discovery · snapshot __TIME__</p>
+        <h1 class="hero__title" id="heroTitle" data-reveal data-i18n="hero.title">Don’t let <em>great projects</em> sink into yesterday’s rankings.</h1>
+        <p class="hero__sub" data-reveal>Browse by category, filter by tag — every indexed project in rank order, with no “top N” cutoffs. Total stars record the past; the rising view shows what is happening right now.</p>
+        <div class="hero__actions" data-reveal>
+          <a class="btn btn--primary" href="#explore" id="heroExplore">Start exploring ↓</a>
+          <button class="btn btn--ghost" type="button" id="heroRising">See the rising view</button>
+        </div>
+        <div class="hero__proof" data-reveal>
+          <span><i aria-hidden="true"></i>GitHub Search API</span>
+          <span><i aria-hidden="true"></i>Trending merged across 16 languages</span>
+          <span><i aria-hidden="true"></i>every indexed repo listed in full</span>
+        </div>
+      </div>
+      <div class="hero__visual" data-reveal>
+        <div class="hero__visual-head"><strong>New stars today · top 24</strong><span>LIVE SNAPSHOT</span></div>
+        <div class="sparkbars" id="heroBarcode" role="img" aria-label="Bar chart of today’s top 24 projects by new stars"></div>
+        <div class="hero__visual-foot"><span>Source: GitHub Trending</span><span id="heroPeak">—</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. KPI -->
+  <section class="container kpis" aria-label="Data at a glance">
+    <article class="kpi" data-reveal><p class="kpi__label">Catalogue</p><p class="kpi__value" id="kpiRepos">—</p><p class="kpi__note">unique repos in the catalogue</p></article>
+    <article class="kpi" data-reveal><p class="kpi__label">Momentum</p><p class="kpi__value" id="kpiTrending">—</p><p class="kpi__note">daily + weekly + monthly combined</p></article>
+    <article class="kpi" data-reveal><p class="kpi__label">Topics</p><p class="kpi__value" id="kpiTopics">—</p><p class="kpi__note">topics to explore</p></article>
+    <article class="kpi" data-reveal><p class="kpi__label">Categories</p><p class="kpi__value" id="kpiCats">—</p><p class="kpi__note">categories across every view</p></article>
+  </section>
+
+  <!-- 3. WORKBENCH -->
+  <section class="workbench" id="explore" aria-labelledby="exploreTitle">
+    <div class="container">
+      <div class="section-head__row" style="margin-bottom: var(--space-6)">
+        <div class="section-head">
+          <p class="eyebrow">Workbench</p>
+          <h2 id="exploreTitle">Project browser</h2>
+          <p>Every indexed repo in rank order, with no cutoffs. Filters stay visible and clear in one click.</p>
+        </div>
+        <div class="cluster">
+          <button class="btn btn--ghost btn--sm" id="copyLinkBtn" type="button">Copy view link</button>
+          <button class="btn btn--ghost btn--sm" id="refreshBtn" type="button">Data notes & refresh</button>
+        </div>
+      </div>
+
+      <div class="wb">
+        <aside class="rail" id="rail" aria-label="Categories and popular tags"></aside>
+
+        <div class="panel">
+          <div class="panel__head">
+            <div class="tabs" id="tabs" role="tablist" aria-label="Catalogue views">
+              <button class="tab" role="tab" data-view="total" aria-selected="true" aria-controls="list" type="button">Catalogue<span class="tab__badge">by stars</span></button>
+              <button class="tab" role="tab" data-view="rising" aria-selected="false" aria-controls="list" type="button">Rising<span class="tab__badge">by star gain</span></button>
+              <button class="tab" role="tab" data-view="new" aria-selected="false" aria-controls="list" type="button">New<span class="tab__badge">by pace</span></button>
+              <button class="tab" role="tab" data-view="tags" aria-selected="false" aria-controls="list" type="button">Tags<span class="tab__badge">discover</span></button>
+            </div>
+          </div>
+          <p class="hint" id="hint"></p>
+          <div class="subbar" id="subbar"></div>
+
+          <section class="tagpanel" id="tagpanel" aria-labelledby="tagPanelTitle" hidden>
+            <h3 id="tagPanelTitle">Discover projects by tag</h3>
+            <p class="tagpanel__sub">The snapshot is finite. Click a #tag on a project, pick one from the cloud, or enter your own — the tag explorer queries GitHub live for similar projects beyond the catalogue.</p>
+            <div class="tag-form">
+              <label class="sr-only" for="tagInput">Tag or keyword</label>
+              <input class="tag-form__input" id="tagInput" type="search" placeholder="Type a tag, e.g. rss, self-hosted, cli…" autocomplete="off">
+              <label class="sr-only" for="tagMode">Search by</label>
+              <select id="tagMode">
+                <option value="topic">By topic tag</option>
+                <option value="keyword">By name or description keyword</option>
+                <option value="readme">By full README text</option>
+              </select>
+              <button class="btn btn--primary" id="tagGo" type="button">Search</button>
+            </div>
+            <div class="tag-form__advanced">
+              <label for="cloudFilter"><span>Filter the tag cloud</span><input id="cloudFilter" type="search" placeholder="e.g. rust" autocomplete="off"></label>
+              <span class="tag-form__note">Online queries go straight from your browser to GitHub’s public API — this site neither receives nor stores any credentials. The anonymous quota is about 10 requests per minute; if it is busy, try again shortly.</span>
+            </div>
+            <div class="cloud" id="cloud"></div>
+            <p class="status" id="tagStatus" role="status" hidden></p>
+            <div class="related" id="related"></div>
+            <button class="btn btn--ghost btn--sm" id="moreOnlineBtn" type="button" hidden>Load more similar projects from GitHub</button>
+          </section>
+
+          <div class="toolbar" id="toolbar">
+            <label class="field field--wide" for="q"><span>Keyword · press / to focus</span><input id="q" type="search" placeholder="Search names, descriptions, topics…" autocomplete="off"></label>
+            <label class="field" for="lang"><span>Language</span><select id="lang"><option value="">All languages</option></select></label>
+            <label class="field" for="minStars"><span>Min stars</span><select id="minStars"><option value="0">Any</option><option value="500">≥ 500</option><option value="1000">≥ 1k</option><option value="5000">≥ 5k</option><option value="10000">≥ 10k</option><option value="50000">≥ 50k</option></select></label>
+            <label class="field" for="since"><span>Last updated</span><select id="since"><option value="0">Any</option><option value="30">Past month</option><option value="180">Past 6 months</option><option value="365">Past year</option></select></label>
+            <label class="field" for="sort"><span>Sort</span><select id="sort"></select></label>
+          </div>
+
+          <div class="filterbar" id="filterbar" aria-label="Active filters"></div>
+
+          <div class="summary">
+            <span id="resultInfo" role="status"></span>
+            <span class="summary__right"><span class="online-msg" id="onlineMsg"></span><button class="linkbtn" id="favToggle" type="button" hidden>Favourites only</button><button class="linkbtn" id="favExport" type="button" hidden>Copy favourites</button><button class="linkbtn" id="favClear" type="button" hidden>Clear favourites</button><button class="linkbtn" id="findMore" type="button">Nothing here? Try the tag explorer →</button></span>
+          </div>
+          <div class="list" id="list" role="tabpanel" aria-labelledby="exploreTitle"></div>
+          <div class="loadmore" id="loadmore" hidden>
+            <p id="loadmoreInfo"></p>
+            <button class="btn btn--ghost btn--sm" id="loadmoreBtn" type="button">Load more</button>
+            <button class="btn btn--primary btn--sm" id="showAllBtn" type="button">Show all</button>
+          </div>
+          <div id="listSentinel" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. METHOD -->
+  <section class="method" id="method" aria-labelledby="methodTitle">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow">Methodology</p>
+        <h2 id="methodTitle">Three metrics — never rely on just one</h2>
+        <p>The catalogue answers “who has built up the most stars”, the rising view answers “who is growing now”, and the tag explorer covers the long tail the snapshot misses. All three list everything they have in full, highest first.</p>
+      </div>
+      <div class="grid-auto">
+        <article class="card"><p class="card__index">01 / STOCK</p><h3>Cumulative stars</h3><p>Projects are fetched per category from the GitHub Search API (up to 200 each) and listed in full, highest stars first, with no leaderboard cutoffs. This is ideal for finding mature infrastructure you can depend on — though older projects start with a head advantage.</p></article>
+        <article class="card"><p class="card__index">02 / FLOW</p><h3>Window gains</h3><p>Sixteen GitHub Trending pages are merged into daily / weekly / monthly lists that keep every project with a real star gain and list them in full, highest gain first. Gains prefer this site’s reproducible snapshot deltas and fall back to the Trending page numbers while history is missing. The baseline is the daily snapshot closest to 1 / 7 / 30 days ago, so it can differ from calendar-day boundaries; when history is thin, the closest available sample is used and each row’s source is noted separately in the details panel. “Gain ratio = new stars ÷ total stars” lets fast growth from a small base surface.</p></article>
+        <article class="card"><p class="card__index">03 / GRAPH</p><h3>Tag diffusion</h3><p>Start from any project’s topics, query other repositories under that tag live, then follow related tags to dig further — bringing projects from beyond the snapshot into the results.</p></article>
+      </div>
+      <p class="caveat" data-i18n="method.caveat"><strong>What “everything” covers:</strong> the complete lists are the repos this site has indexed (<span id="caveatCount">—</span>), not all of GitHub — official search returns at most 1000 results per query and the snapshot refreshes on a schedule. Momentum data is still only the top slice of Trending: rising fast ≠ being good. The new-repos “stars per day” is a lifetime average, not last-30-day net growth.</p>
+    </div>
+  </section>
+
+  <!-- 5. CTA -->
+  <section class="container" aria-label="Get started">
+    <div class="cta-band">
+      <h2>Not in the catalogue?</h2>
+      <p>Try another route: start from a tag and pull similar projects live from GitHub — including ones this site has not indexed yet.</p>
+      <div class="cluster"><button class="btn btn--primary" id="ctaTags" type="button">Open tag explorer</button><a class="btn btn--ghost" href="#explore">Back to browsing</a></div>
+    </div>
+  </section>
+
+  <!-- 6. LEGAL / DATA -->
+  <section class="legal" id="legal" aria-labelledby="legalTitle">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow">About &amp; data</p>
+        <h2 id="legalTitle">Data sources, scope & disclosures</h2>
+        <p>Let’s be clear about “everything”: these full lists cover the projects this site has indexed — not every repository on GitHub.</p>
+      </div>
+      <div class="grid-auto">
+        <article class="card"><p class="card__index">01 / NOTICE</p><h3>Unofficial & unaffiliated</h3><p data-i18n="legal.notice">Starscope is an independent third-party tool with no affiliation with, endorsement by, or authorization from GitHub, Inc. GitHub is a trademark of GitHub, Inc.; repository names and descriptions belong to their respective owners. This site uses public data under GitHub’s <a href="https://docs.github.com/en/site-policy/github-terms/github-terms-of-service" target="_blank" rel="noopener">Terms of Service</a>, <a href="https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies" target="_blank" rel="noopener">Acceptable Use Policies</a> and <a href="https://github.com/logos" target="_blank" rel="noopener">brand guidance</a>; those terms were verified on 2026-11-14 and the official texts prevail. This English page is a courtesy translation — for compliance wording, the Chinese original together with GitHub’s official terms govern.</p></article>
+        <article class="card"><p class="card__index">02 / SOURCE</p><h3>Data sources & coverage</h3><p id="legalCoverage">Catalogue and new-project data come from the GitHub Search API; rising data comes from daily / weekly / monthly star gains on GitHub Trending. Snapshot generated __TIME__ (Beijing time). Coverage is capped at 200 repositories per category, and GitHub’s official search limit is 1000 results per query.</p></article>
+        <article class="card"><p class="card__index">03 / PRIVACY</p><h3>Privacy & credentials</h3><p>There are no accounts. Your theme, interface language and favourites are stored only in your browser. If a script error or data-chunk load failure occurs, the error type, error message, page path, active view and browser user-agent are reported to this site’s same-origin /api/errors endpoint solely to diagnose faults; no cookies, credentials or account information are included, and reporting is disabled in the single-file build. Tag exploration sends anonymous requests directly from your browser to GitHub’s public API; no access credentials are collected or transmitted. The anonymous quota is about 10 requests per minute; if you exceed it, try again later. This site uses Google AdSense to display ads, and Google and its partners may use cookies to serve ads based on your visits. See the privacy policy for details.</p></article>
+        <article class="card"><p class="card__index">04 / LIMITS</p><h3>Accuracy & limits</h3><p>Rising data is only the top slice of Trending — growing fast does not mean a project is good. A new project’s “stars per day” is its lifetime average. “30-day net growth” depends on this site’s daily snapshot history and only appears after roughly 30 days have accumulated; no estimates are shown before then. All numbers defer to GitHub’s live pages, and this site does not guarantee completeness or timeliness.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. DETAIL OVERLAY (project side sheet) -->
+  <div class="detail" id="detail" hidden>
+    <div class="detail__backdrop" id="detailBackdrop"></div>
+    <aside class="detail__panel" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <div class="detail__head">
+        <h3 class="detail__title" id="detailTitle">Project details</h3>
+        <button class="btn btn--ghost btn--icon" id="detailClose" type="button" aria-label="Close details (Esc)" title="Close details (Esc)">×</button>
+      </div>
+      <div class="detail__body" id="detailBody" tabindex="-1"></div>
+    </aside>
+  </div>
+</main>
+
+<footer class="site-footer" id="about">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <h4>Starscope</h4>
+        <p class="text-muted" style="max-width: 32ch">A GitHub project discovery tool for Chinese-speaking developers. Data is generated locally, and no sign-in is required.</p>
+      </div>
+      <div>
+        <h4>Browse</h4>
+        <ul><li><a href="#explore" data-view="total">Catalogue</a></li><li><a href="#explore" data-view="rising">Rising</a></li><li><a href="#explore" data-view="new">New</a></li><li><a href="#explore" data-view="tags">Tags</a></li></ul>
+      </div>
+      <div>
+        <h4>Data sources</h4>
+        <ul><li><a href="https://api.github.com/" target="_blank" rel="noopener">GitHub Search API</a></li><li><a href="https://github.com/trending" target="_blank" rel="noopener">GitHub Trending</a></li><li><a href="https://github.com/topics" target="_blank" rel="noopener">GitHub Topics</a></li></ul>
+      </div>
+      <div>
+        <h4>About</h4>
+        <ul><li><a href="#legal">Data sources & notices</a></li><li><a href="#method">Metrics & limits</a></li><li data-i18n="footer.privacy"><a href="/en/privacy">Privacy policy</a></li><li data-i18n="footer.tags"><a href="/en/tags/">Topic index</a></li><li data-i18n="footer.weekly"><a href="/en/weekly/">Weekly reports</a></li><li data-i18n="footer.zh"><a href="/?lang=zh" lang="zh-CN">Chinese</a></li>__RSS_LINK__<li data-i18n="footer.snapshot">Snapshot __TIME__, auto-generated</li></ul>
+      </div>
+    </div>
+    <div class="footer-legal">
+      <span data-i18n="footer.legal.time">Snapshot __TIME__ (Beijing time) · refreshed on a schedule</span>
+      <span data-i18n="footer.legal.note"><a href="/en/#legal">Not affiliated with GitHub · privacy &amp; notices</a> · star counts defer to the live GitHub page</span>
+    </div>
+  </div>
+</footer>
+
+__DATA_BLOCK__
+__APP_SCRIPT__
+</body>
+</html>

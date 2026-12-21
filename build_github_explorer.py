@@ -837,6 +837,11 @@ def main():
             return fh.read()
 
     tpl = read_src("index.template.html")
+    # The English shell is generated from the Chinese source and the runtime
+    # dictionary (see tools/build-en-template.js). Serving it directly means
+    # first paint, no-JS readers and crawlers get English — not a Chinese
+    # document that only becomes English after the deferred bundle executes.
+    tpl_en = read_src("index.en.template.html")
     tokens = read_src("tokens.css")
     css = tokens + "\n\n" + read_src("app.css") + "\n\n" + read_src("pages.css")
     js = read_src("app.js")
@@ -1234,8 +1239,8 @@ __STYLE__
             '    <atom:link href="%s/rss.xml" rel="self" type="application/rss+xml"/>' % esc(root + ("/en" if english else "")),
         ] + entries + ["  </channel>", "</rss>"]) + "\n"
 
-    def fill(style_block, data_block, app_block, icon_block, seo, monitor_block, rss_link="", adsense_block=""):
-        return (tpl.replace("__STYLE_BLOCK__", style_block)
+    def fill(style_block, data_block, app_block, icon_block, seo, monitor_block, rss_link="", adsense_block="", english=False):
+        return ((tpl_en if english else tpl).replace("__STYLE_BLOCK__", style_block)
                    .replace("__DATA_BLOCK__", data_block)
                    .replace("__APP_SCRIPT__", app_block)
                    .replace("__FAVICON_BLOCK__", icon_block)
@@ -1257,6 +1262,8 @@ __STYLE__
         fh.write("")
     rss_link = ('<li data-i18n="footer.rss"><a href="rss.xml" target="_blank" rel="noopener">RSS 订阅 · 每周涨势观察</a></li>'
                 if SITE_URL else "")
+    rss_link_en = ('<li data-i18n="footer.rss"><a href="/en/rss.xml" target="_blank" rel="noopener">RSS feed · weekly momentum watch</a></li>'
+                   if SITE_URL else "")
     def app_fill(english=False):
         prefix = "/" if english else ""
         data_prefix = "/" + data_base if english else data_base
@@ -1271,8 +1278,9 @@ __STYLE__
             + '<link rel="icon" type="image/svg+xml" href="%sassets/favicon.svg">' % prefix,
             seo_meta(True, english=english),
             site_monitor.replace('src="assets/', 'src="%sassets/' % prefix),
-            rss_link,
+            rss_link_en if english else rss_link,
             adsense_block=ADSENSE_SNIPPET,
+            english=english,
         )
 
     # `/` is the fixed Chinese root; `/en/` is the fixed English root. The
@@ -1281,8 +1289,8 @@ __STYLE__
     site_index = app_fill(False).replace(
         '<html lang="zh-CN" data-theme="dark">',
         '<html lang="zh-CN" data-theme="dark" data-locale="zh">', 1)
-    # The English edition is the same application, with English document
-    # metadata and canonical URL; runtime swaps every visible UI string.
+    # The English edition is the same application hydrated over an English
+    # static shell, with English document metadata and canonical URL.
     site_index_en = app_fill(True)
     en_title = "Starscope · GitHub project radar"
     en_desc = "Explore GitHub projects by category, topic, total stars and momentum. A bilingual, six-hourly radar for open-source discovery."
@@ -1305,7 +1313,7 @@ __STYLE__
     for element_id, text in initial_values.items():
         pattern = r'(id="%s">)—(<)' % re.escape(element_id)
         site_index = re.sub(pattern, lambda m, value=text: m.group(1) + value + m.group(2), site_index)
-        en_text = text.replace("今日", "today") if element_id == "heroPeak" else text
+        en_text = ("Peak +%s today" % format(peak_gain, ",")) if element_id == "heroPeak" else text
         site_index_en = re.sub(pattern, lambda m, value=en_text: m.group(1) + value + m.group(2), site_index_en)
     with open(os.path.join(SITE, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(site_index)
@@ -1377,8 +1385,10 @@ __STYLE__
     with open(os.path.join(SITE, "catalogue.html"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(sc.render_catalogue(sorted(base, key=lambda r: -(r.get("s") or 0))[:100],
                                      payload["cats"], now, updated=now_dt.isoformat(timespec="seconds"), **site_kw))
-    os.makedirs(os.path.join(en_dir, "catalogue"), exist_ok=True)
-    with open(os.path.join(en_dir, "catalogue", "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+    # Like the Chinese catalogue, this is a .html leaf so Pages serves the
+    # canonical /en/catalogue URL directly rather than 308-redirecting to a
+    # directory URL with a trailing slash.
+    with open(os.path.join(en_dir, "catalogue.html"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(sce.render_catalogue(sorted(base, key=lambda r: -(r.get("s") or 0))[:100],
                                      payload["cats"], now, updated=now_dt.isoformat(timespec="seconds"), **site_kw))
     top_topics = list(topics[:40])

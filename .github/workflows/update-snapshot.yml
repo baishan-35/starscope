@@ -64,6 +64,7 @@ jobs:
           python -m py_compile build_github_explorer.py
           python tests/history_check.py
           node tests/smoke.js
+          node tools/build-en-template.js --check
           node tests/content-check.js
           node tests/contrast.js
           node tests/function-check.js

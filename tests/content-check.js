@@ -193,11 +193,16 @@ check(/src="\/assets\/i18n\.[a-f0-9]{10}\.js"/.test(en) && /src="\/assets\/app\.
 check(en.includes('name="starscope-data-base" content="/' + dataBase + '"')
   && read('src/app.js').includes('/^\\/?data\\/[a-f0-9]{12}\\/$/'),
   'English radar lazy-loaded shards resolve from the site root, not beneath /en/');
+check(!/[\u3400-\u9fff]/.test(en)
+  && en.includes('Skip to main content') && en.includes('id="heroExplore">Start exploring')
+  && en.includes('aria-label="Bar chart of today’s top 24 projects by new stars"')
+  && en.includes('data-locale="en"') && en.includes('href="/en/rss.xml"'),
+  'English radar ships an English first-paint skeleton, not a Chinese document awaiting JavaScript');
 const about = read('site/en/about/index.html');
 check(/rel="canonical" href="https:\/\/starscope\.top\/en\/about\/"/.test(about)
   && !/rel="alternate" hreflang=/.test(about.match(/<head>[\s\S]*?<\/head>/)[0]) && /href="\/\?lang=zh"/.test(about)
   && /href="\/en\/catalogue"/.test(about) && /href="\/en\/weekly\/"/.test(about), 'English about page links only to English mirrors and has no false translation alternate');
-const enCatalogue = read('site/en/catalogue/index.html');
+const enCatalogue = read('site/en/catalogue.html');
 check(/<html lang="en"/.test(enCatalogue) && /The most-starred GitHub projects/.test(enCatalogue)
   && /href="\/en\/\?view=total&amp;cat=ai"/.test(enCatalogue)
   && /hreflang="zh-CN" href="https:\/\/starscope\.top\/catalogue"/.test(enCatalogue)
@@ -225,8 +230,8 @@ for (const slug of uniqueSlugs) {
 }
 for (const loc of locs.filter(x => x.startsWith('/en/'))) {
   const rel = loc.slice(1).replace(/\/$/, '/index.html');
-  const candidate = /\.[a-z]+$/.test(rel) ? rel : rel.endsWith('/index.html') ? rel : rel + '/index.html';
-  check(fs.existsSync(site(candidate)), `sitemap English URL has a built page: ${loc}`);
+  const candidates = /\.[a-z]+$/.test(rel) ? [rel] : [rel + '/index.html', rel + '.html'];
+  check(candidates.some(candidate => fs.existsSync(site(candidate))), `sitemap English URL has a built page: ${loc}`);
 }
 check(locs.includes('/en/catalogue') && locs.includes('/en/tags/') && locs.includes('/en/weekly/2026-W52/')
   && locs.includes('/en/p/' + Object.keys(curation.projects)[0].toLowerCase() + '/'), 'sitemap lists the English directory, topics, weekly issue and guides');
