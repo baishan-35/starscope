@@ -34,7 +34,7 @@ __STYLE_BLOCK__
     </nav>
     <div class="nav__actions">
       <span class="status-pill" title="Data snapshot time"><i class="status-pill__dot" aria-hidden="true"></i><span id="snapshotStatus">Loading…</span></span>
-      <button class="btn btn--ghost btn--icon" id="langToggle" type="button" aria-label="Switch language" title="Switch language">EN</button>
+      <button class="btn btn--ghost btn--icon" id="langToggle" type="button" aria-label="EN · Switch language" title="EN · Switch language">EN</button>
       <button class="btn btn--ghost btn--icon" id="themeToggle" type="button" aria-label="Toggle light or dark theme" title="Toggle light or dark theme">◐</button>
       <button class="btn btn--primary btn--sm" id="navTags" type="button">Tags</button>
       <button class="nav__toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navMenu">☰</button>
@@ -99,7 +99,10 @@ __STYLE_BLOCK__
       </div>
 
       <div class="wb">
-        <aside class="rail" id="rail" aria-label="Categories and popular tags"></aside>
+        <div class="rail-wrap">
+          <button class="rail-toggle" id="railToggle" type="button" aria-expanded="false" aria-controls="rail"><span>Category: <b id="railCurrent">All projects</b></span><i aria-hidden="true">▾</i></button>
+          <aside class="rail" id="rail" aria-label="Categories and popular tags"></aside>
+        </div>
 
         <div class="panel">
           <div class="panel__head">
@@ -110,7 +113,7 @@ __STYLE_BLOCK__
               <button class="tab" role="tab" data-view="tags" aria-selected="false" aria-controls="list" type="button">Tags<span class="tab__badge">discover</span></button>
             </div>
           </div>
-          <p class="hint" id="hint"></p>
+          <details class="hint-details" id="hintDetails" open><summary>About these numbers</summary><p class="hint" id="hint"></p></details>
           <div class="subbar" id="subbar"></div>
 
           <section class="tagpanel" id="tagpanel" aria-labelledby="tagPanelTitle" hidden>
@@ -139,11 +142,16 @@ __STYLE_BLOCK__
 
           <div class="toolbar" id="toolbar">
             <label class="field field--wide" for="q"><span>Keyword · press / to focus</span><input id="q" type="search" placeholder="Search names, descriptions, topics…" autocomplete="off"></label>
-            <label class="field" for="lang"><span>Language</span><select id="lang"><option value="">All languages</option></select></label>
-            <label class="field" for="minStars"><span>Min stars</span><select id="minStars"><option value="0">Any</option><option value="500">≥ 500</option><option value="1000">≥ 1k</option><option value="5000">≥ 5k</option><option value="10000">≥ 10k</option><option value="50000">≥ 50k</option></select></label>
-            <label class="field" for="since"><span>Last updated</span><select id="since"><option value="0">Any</option><option value="30">Past month</option><option value="180">Past 6 months</option><option value="365">Past year</option></select></label>
-            <label class="field" for="sort"><span>Sort</span><select id="sort"></select></label>
+            <button class="btn btn--ghost btn--sm" id="filterToggle" type="button" aria-expanded="false" aria-controls="toolbarMore">Filters</button>
+            <div class="toolbar__more" id="toolbarMore">
+              <div class="toolbar__sheet-head"><strong>Filters</strong><button class="btn btn--ghost btn--sm" id="filterDone" type="button">Done</button></div>
+              <label class="field" for="lang"><span>Language</span><select id="lang"><option value="">All languages</option></select></label>
+              <label class="field" for="minStars"><span>Min stars</span><select id="minStars"><option value="0">Any</option><option value="500">≥ 500</option><option value="1000">≥ 1k</option><option value="5000">≥ 5k</option><option value="10000">≥ 10k</option><option value="50000">≥ 50k</option></select></label>
+              <label class="field" for="since"><span>Last updated</span><select id="since"><option value="0">Any</option><option value="30">Past month</option><option value="180">Past 6 months</option><option value="365">Past year</option></select></label>
+              <label class="field" for="sort"><span>Sort</span><select id="sort"></select></label>
+            </div>
           </div>
+          <div class="sheet-backdrop" id="filterBackdrop" hidden></div>
 
           <div class="filterbar" id="filterbar" aria-label="Active filters"></div>
 
@@ -166,6 +174,7 @@ __STYLE_BLOCK__
   <!-- 4. METHOD -->
   <section class="method" id="method" aria-labelledby="methodTitle">
     <div class="container">
+      <details class="fold" id="methodFold" open><summary>Methodology & limits</summary>
       <div class="section-head">
         <p class="eyebrow">Methodology</p>
         <h2 id="methodTitle">Three metrics — never rely on just one</h2>
@@ -177,6 +186,7 @@ __STYLE_BLOCK__
         <article class="card"><p class="card__index">03 / GRAPH</p><h3>Tag diffusion</h3><p>Start from any project’s topics, query other repositories under that tag live, then follow related tags to dig further — bringing projects from beyond the snapshot into the results.</p></article>
       </div>
       <p class="caveat" data-i18n="method.caveat"><strong>What “everything” covers:</strong> the complete lists are the repos this site has indexed (<span id="caveatCount">—</span>), not all of GitHub — official search returns at most 1000 results per query and the snapshot refreshes on a schedule. Momentum data is still only the top slice of Trending: rising fast ≠ being good. The new-repos “stars per day” is a lifetime average, not last-30-day net growth.</p>
+      </details>
     </div>
   </section>
 
@@ -192,6 +202,7 @@ __STYLE_BLOCK__
   <!-- 6. LEGAL / DATA -->
   <section class="legal" id="legal" aria-labelledby="legalTitle">
     <div class="container">
+      <details class="fold" id="legalFold" open><summary>Data sources & notices</summary>
       <div class="section-head">
         <p class="eyebrow">About &amp; data</p>
         <h2 id="legalTitle">Data sources, scope & disclosures</h2>
@@ -203,6 +214,7 @@ __STYLE_BLOCK__
         <article class="card"><p class="card__index">03 / PRIVACY</p><h3>Privacy & credentials</h3><p>There are no accounts. Your theme, interface language and favourites are stored only in your browser. If a script error or data-chunk load failure occurs, the error type, error message, page path, active view and browser user-agent are reported to this site’s same-origin /api/errors endpoint solely to diagnose faults; no cookies, credentials or account information are included, and reporting is disabled in the single-file build. Tag exploration sends anonymous requests directly from your browser to GitHub’s public API; no access credentials are collected or transmitted. The anonymous quota is about 10 requests per minute; if you exceed it, try again later. This site uses Google AdSense to display ads, and Google and its partners may use cookies to serve ads based on your visits. See the privacy policy for details.</p></article>
         <article class="card"><p class="card__index">04 / LIMITS</p><h3>Accuracy & limits</h3><p>Rising data is only the top slice of Trending — growing fast does not mean a project is good. A new project’s “stars per day” is its lifetime average. “30-day net growth” depends on this site’s daily snapshot history and only appears after roughly 30 days have accumulated; no estimates are shown before then. All numbers defer to GitHub’s live pages, and this site does not guarantee completeness or timeliness.</p></article>
       </div>
+      </details>
     </div>
   </section>
 
@@ -221,6 +233,7 @@ __STYLE_BLOCK__
 
 <footer class="site-footer" id="about">
   <div class="container">
+    <details class="footer-fold" id="footerFold" open><summary>More links & notices</summary>
     <div class="footer-grid">
       <div>
         <h4>Starscope</h4>
@@ -239,6 +252,7 @@ __STYLE_BLOCK__
         <ul><li><a href="#legal">Data sources & notices</a></li><li><a href="#method">Metrics & limits</a></li><li data-i18n="footer.privacy"><a href="/en/privacy">Privacy policy</a></li><li data-i18n="footer.tags"><a href="/en/tags/">Topic index</a></li><li data-i18n="footer.weekly"><a href="/en/weekly/">Weekly reports</a></li><li data-i18n="footer.zh"><a href="/?lang=zh" lang="zh-CN">Chinese</a></li>__RSS_LINK__<li data-i18n="footer.snapshot">Snapshot __TIME__, auto-generated</li></ul>
       </div>
     </div>
+    </details>
     <div class="footer-legal">
       <span data-i18n="footer.legal.time">Snapshot __TIME__ (Beijing time) · refreshed on a schedule</span>
       <span data-i18n="footer.legal.note"><a href="/en/#legal">Not affiliated with GitHub · privacy &amp; notices</a> · star counts defer to the live GitHub page</span>

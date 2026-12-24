@@ -302,6 +302,8 @@ function buildRail(){
 }
 function updateRailActive(){
   $('rail').querySelectorAll('[data-cat]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.cat === state.cat)));
+  const cur = $('railCurrent');
+  if(cur) cur.textContent = state.cat === 'all' ? t('全部项目') : catName(state.cat);
 }
 
 /* ---------- sub selector / toolbar ---------- */
@@ -322,7 +324,7 @@ function buildSub(){
   } else {
     h = '<span class="subbar__label">'+t('当前分类：')+(state.cat==='all'?t('全部项目'):esc(catName(state.cat)))+'</span>'
       + (state.cat!=='all' ? '<button class="seg" type="button" data-act="catclear">'+t('清除分类')+'</button>' : '')
-      + '<span class="subbar__label">'+t('分类在左侧，切换视角不会消失')+'</span>';
+      + '<span class="subbar__label subbar__hint">'+t('切换视角不会丢失分类')+'</span>';
   }
   $('subbar').innerHTML = h;
   $('subbar').querySelectorAll('[data-sub]').forEach(el => el.onclick = () => {
@@ -405,13 +407,13 @@ function chipsHtml(r){
 }
 function rowHtml(r, i){
   const stats = [];
-  if(r.l) stats.push('<span><i class="lang-dot" style="background:'+(LANG_COLOR[r.l]||'#8b949e')+'" aria-hidden="true"></i>'+esc(r.l)+'</span>');
-  stats.push('<span>★ '+num(r.s)+'</span>');
-  if(r.f) stats.push('<span>Fork '+num(r.f)+'</span>');
-  if(r.p) stats.push('<span>'+t('更新 ')+esc(r.p)+'</span>');
-  if(r.c && state.view !== 'new') stats.push('<span>'+t('创建 ')+esc(r.c)+'</span>');
-  if(r.i) stats.push('<span>issue '+num(r.i)+'</span>');
-  if(typeof r.n30 === 'number') stats.push('<span>'+esc(tf('30天 {delta}', {delta: (r.n30 >= 0 ? '+' : '') + int(r.n30)}))+'</span>');
+  if(r.l) stats.push('<span class="stat--lang"><i class="lang-dot" style="background:'+(LANG_COLOR[r.l]||'#8b949e')+'" aria-hidden="true"></i>'+esc(r.l)+'</span>');
+  stats.push('<span class="stat--stars">★ '+num(r.s)+'</span>');
+  if(r.f) stats.push('<span class="stat--fork">Fork '+num(r.f)+'</span>');
+  if(r.p) stats.push('<span class="stat--updated">'+t('更新 ')+esc(r.p)+'</span>');
+  if(r.c && state.view !== 'new') stats.push('<span class="stat--created">'+t('创建 ')+esc(r.c)+'</span>');
+  if(r.i) stats.push('<span class="stat--issue">issue '+num(r.i)+'</span>');
+  if(typeof r.n30 === 'number') stats.push('<span class="stat--n30">'+esc(tf('30天 {delta}', {delta: (r.n30 >= 0 ? '+' : '') + int(r.n30)}))+'</span>');
   return '<article class="repo" data-name="'+esc(r.n)+'">'
     + '<div class="repo__rank" aria-label="'+esc(tf('第 {n} 条', {n: i+1}))+'">'+(i+1)+'</div>'
     + '<div class="repo__body"><h3 class="repo__title">'+favBtnHtml(r.n)
@@ -453,6 +455,7 @@ function render(resetVisible){
   updateRailActive();
   if(state.view === 'tags') renderTagPanel();
   renderFilterbar();
+  updateFilterToggle();
   const arr = filtered();
   const sortText = ($('sort').selectedOptions[0] || {}).text || t('默认');
   const cov = DATA.coverage || {};
@@ -557,7 +560,8 @@ function detailHtml(r){
     + '<div class="detail__actions">'+favBtnHtml(r.n)
     + '<a class="btn btn--ghost btn--sm" href="'+esc(url)+'" target="_blank" rel="noopener">'+t('在 GitHub 查看 ↗')+'</a></div>'
     + ((catChips || tagChips) ? '<div class="repo__chips">'+catChips+tagChips+'</div>' : '')
-    + '<dl class="detail__stats">'+stats.map(x => '<div><dt>'+x[0]+'</dt><dd>'+x[1]+'</dd></div>').join('')+'</dl>';
+    + '<details class="detail__more" id="detailMore" open><summary>'+t('详细数据')+'</summary>'
+    + '<dl class="detail__stats">'+stats.map(x => '<div><dt>'+x[0]+'</dt><dd>'+x[1]+'</dd></div>').join('')+'</dl></details>';
 }
 function openDetail(name){
   const r = findRowEverywhere(name);
@@ -565,6 +569,8 @@ function openDetail(name){
   detailReturn = document.activeElement;
   detailName = name;
   $('detailBody').innerHTML = detailHtml(r);
+  const more = $('detailMore');
+  if(more) more.open = window.innerWidth > 767;
   $('detailTitle').textContent = r.n;
   $('detail').hidden = false;
   const fb = $('detailBody').querySelector('[data-fav]');
@@ -831,7 +837,8 @@ const EDITORIAL_SEL = [
   '#legal .section-head h2', '#legal .section-head p',
   '#legal .card h3', '#legal .card p:not(.card__index):not([data-i18n]):not(#legalCoverage)',
   '.site-footer h4', '.site-footer a', '.site-footer p.text-muted',
-  'label[for="tagInput"]', 'label[for="tagMode"]'
+  'label[for="tagInput"]', 'label[for="tagMode"]',
+  '#hintDetails > summary', '.fold > summary', '.footer-fold > summary'
 ];
 function applyLangChrome(){
   const en = EN();
@@ -839,10 +846,11 @@ function applyLangChrome(){
   const btn = $('langToggle');
   if(btn){
     btn.textContent = en ? '中' : 'EN';
-    const label = t(en ? '切换到中文 / Switch to Chinese' : '切换语言 / Switch language');
+    const label = (en ? '中 · ' : 'EN · ') + t(en ? '切换到中文 / Switch to Chinese' : '切换语言 / Switch language');
     btn.setAttribute('aria-label', label);
     btn.setAttribute('title', label);
   }
+  tplTextNode(document.querySelector('.rail-toggle > span'));
   document.querySelectorAll('#tabs [role="tab"]').forEach(b => {
     const node = b.childNodes[0];
     if(node && node.nodeType === 3){
@@ -864,10 +872,12 @@ function applyLangChrome(){
   document.querySelectorAll('.hero__proof > span').forEach(s => tplTextNode(s));
   EDITORIAL_SEL.forEach(sel => document.querySelectorAll(sel).forEach(el => tplT(el)));
   ['findMore', 'loadmoreBtn', 'tagGo', 'moreOnlineBtn', 'navTags', 'refreshBtn', 'heroExplore',
-   'heroRising', 'copyLinkBtn', 'ctaTags', 'favExport', 'favClear'].forEach(id => {
+   'heroRising', 'copyLinkBtn', 'ctaTags', 'favExport', 'favClear', 'filterToggle', 'filterDone'].forEach(id => {
     const el = $(id);
     if(el) tplT(el);
   });
+  const sheetHead = document.querySelector('.toolbar__sheet-head strong');
+  if(sheetHead) tplT(sheetHead);
   const ph = (id, key) => { const el = $(id); if(el) el.setAttribute('placeholder', t(key)); };
   ph('tagInput', '输入标签，如 rss、self-hosted、cli…');
   ph('cloudFilter', '例如 rust');
@@ -909,6 +919,7 @@ function applyLangChrome(){
    * strings — applyStatic rebuilds nodes such as #caveatCount. */
   if(window.STASCOPE_I18N && window.STASCOPE_I18N.applyStatic) window.STASCOPE_I18N.applyStatic();
   updateHeroDynamic();
+  if($('rail')) updateRailActive();
   /* Legacy in-page set() callers can still switch a free preview without a
    * reload. Re-render an open details sheet in the new language, keeping the
    * element that should regain focus when it closes. */
@@ -1007,6 +1018,66 @@ function setupMonitorI18n(){
     if(host && !host.__starscopeI18n) attach(host);
   });
   bodyObserver.observe(document.body, {childList:true});
+}
+/* Mobile filter sheet: the four advanced selects live in .toolbar__more,
+ * which collapses into a bottom sheet below 768px and stays inline on desktop. */
+function setupFilterDrawer(){
+  const toggle = $('filterToggle'), box = $('toolbar'), backdrop = $('filterBackdrop'), done = $('filterDone');
+  if(!toggle || !box || !backdrop) return;
+  const setOpen = open => {
+    box.dataset.open = String(open);
+    toggle.setAttribute('aria-expanded', String(open));
+    backdrop.hidden = !open;
+    document.body.style.overflow = open ? 'hidden' : '';
+    if(open && $('lang') && $('lang').focus) $('lang').focus({preventScroll:true});
+    else if(!open && window.innerWidth <= 767 && toggle.focus) toggle.focus({preventScroll:true});
+  };
+  toggle.onclick = () => setOpen(box.dataset.open !== 'true');
+  if(done) done.onclick = () => setOpen(false);
+  backdrop.onclick = () => setOpen(false);
+  document.addEventListener('keydown', e => {
+    if(e.key === 'Escape' && box.dataset.open === 'true') setOpen(false);
+  });
+  window.addEventListener('resize', () => {
+    if(box.dataset.open === 'true' && window.innerWidth > 767) setOpen(false);
+  });
+}
+function updateFilterToggle(){
+  const btn = $('filterToggle');
+  if(!btn) return;
+  const n = activeFilters().filter(f => ['lang','minStars','since'].indexOf(f.k) >= 0).length
+    + (($('sort') && $('sort').value !== SORTS[state.view][0][0]) ? 1 : 0);
+  btn.dataset.count = String(n);
+}
+/* Mobile disclosure: the category directory, per-view hint, methodology and
+ * legal notices are collapsed by default below 768px and expand on tap. */
+function setupRailCollapse(){
+  const toggle = $('railToggle'), wrap = document.querySelector('.rail-wrap');
+  if(!toggle || !wrap) return;
+  const setOpen = open => {
+    wrap.dataset.open = String(open);
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  setOpen(false);
+  toggle.onclick = () => setOpen(wrap.dataset.open !== 'true');
+  $('rail').addEventListener('click', e => {
+    if(e.target.closest('[data-cat]') && window.innerWidth <= 767) setOpen(false);
+  });
+}
+function setupFolds(){
+  const folds = ['hintDetails', 'methodFold', 'legalFold', 'footerFold'];
+  let wasMobile = null;
+  const apply = () => {
+    const mobile = window.innerWidth <= 767;
+    if(mobile === wasMobile) return;
+    wasMobile = mobile;
+    folds.forEach(id => {
+      const el = $(id);
+      if(el) el.open = !mobile;
+    });
+  };
+  apply();
+  window.addEventListener('resize', apply);
 }
 function setupMenu(){
   const toggle = $('navToggle'), menu = $('navMenu');
@@ -1240,6 +1311,9 @@ readUrl();
 setupTheme();
 setupLang();
 setupMenu();
+setupFilterDrawer();
+setupRailCollapse();
+setupFolds();
 setupHeader();
 setupHero();
 setupMonitorI18n();
