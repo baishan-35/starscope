@@ -1,0 +1,336 @@
+{
+  "version": 1,
+  "issue": "2026-W53",
+  "title": "Starscope 开源周报 · 2026 年第 53 周",
+  "published_at": "2026-12-28T06:17:35+08:00",
+  "range_start": "2026-W53-1",
+  "range_end": "2026-W53-7",
+  "generated": "2026-12-28 06:17",
+  "sample_size": 265,
+  "summary": "本期从 GitHub 周涨势信号里筛选 20 个项目：stablyai/orca 以周增 +18,251 星居首。",
+  "items": [
+    {
+      "n": "stablyai/orca",
+      "d": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+      "s": 216939,
+      "gain": 18251,
+      "ratio": 8.4,
+      "l": "TypeScript",
+      "t": [
+        "claude-code",
+        "codex",
+        "ghostty",
+        "terminal",
+        "opencode",
+        "orchestration",
+        "worktrees",
+        "pi"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "ccch1mneyyy/dsh-Go",
+      "d": "dsh-go — DeepSeek Harness Claude Code Codex Antigravity等Agent装进口袋：手机本机运行，也能遥控你的电脑。",
+      "s": 81713,
+      "gain": 14525,
+      "ratio": 17.8,
+      "l": "Dart",
+      "t": [
+        "ai-agent",
+        "android",
+        "android-app",
+        "coding-agent",
+        "deepseek",
+        "deepseek-harness",
+        "dsh",
+        "dsh-tui"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "Ray-lea/Argus",
+      "d": "现代 Windows 任务管理器 · A modern task manager for Windows, built with Rust and GPUI Kit.",
+      "s": 39862,
+      "gain": 10835,
+      "ratio": 27.2,
+      "l": "Rust",
+      "t": [
+        "process-manager",
+        "rust",
+        "system-monitor",
+        "task-manager",
+        "windows",
+        "windows-11",
+        "gpui"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "Leonxlnx/cinetic",
+      "d": "Cinematic launch films and motion design from code, directed by your coding agent.",
+      "s": 14325,
+      "gain": 7626,
+      "ratio": 53.2,
+      "l": "TypeScript",
+      "t": [
+        "agent-skills",
+        "claude-code",
+        "claude-skills",
+        "launch-video",
+        "motion-design",
+        "remotion"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "google/GNM",
+      "d": "An open ecosystem of parametric human models and perception stacks, starting with GNM Head.",
+      "s": 10549,
+      "gain": 6488,
+      "ratio": 61.5,
+      "l": "Python",
+      "t": [
+        "3dmm",
+        "gnm",
+        "parametric-model",
+        "digital-human"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "d": "An AI skill that provides design intelligence for building professional UI/UX across multiple platforms.",
+      "s": 173799,
+      "gain": 7768,
+      "ratio": 4.5,
+      "l": "Python",
+      "t": [
+        "ai-skills",
+        "antigravity",
+        "claude",
+        "claude-code",
+        "command-line",
+        "copilot",
+        "cursor-ai",
+        "html5"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "kalil0321/reverse-api-engineer",
+      "d": "Reverse engineer any website into a typed API client. Works with Claude Code, Codex, Cursor and OpenCode.",
+      "s": 13844,
+      "gain": 7441,
+      "ratio": 53.7,
+      "l": "Python",
+      "t": [],
+      "gsrc": "delta"
+    },
+    {
+      "n": "debpalash/VoiceStudio",
+      "d": "VoiceStudio is the open-source, fully-local ElevenLabs alternative — voice cloning, voice design, video dubbing, dictation, transcription & audiobook creation in 646 languages.",
+      "s": 136526,
+      "gain": 5209,
+      "ratio": 3.8,
+      "l": "Python",
+      "t": [
+        "tts",
+        "voice-cloning",
+        "voice-generation",
+        "voice-ai",
+        "ai",
+        "cuda",
+        "mlx",
+        "huggingface"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "fastrepl/anarlog",
+      "d": "Open-source, local-first AI notepad for private meetings. Bot-free, local SQLite, BYOK & native Rust/GPUI alternative to Granola.",
+      "s": 14883,
+      "gain": 3209,
+      "ratio": 21.6,
+      "l": "Rust",
+      "t": [
+        "local-first",
+        "notetaking",
+        "open-source",
+        "rust",
+        "typescript",
+        "ai-notetaker",
+        "byok",
+        "gpui"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "openhackai/OpenHack",
+      "d": "The #1 Open Source Pentest Harness",
+      "s": 6200,
+      "gain": 3382,
+      "ratio": 54.5,
+      "l": "TypeScript",
+      "t": [
+        "agents",
+        "llm",
+        "ai",
+        "sast",
+        "security",
+        "cybersecurity",
+        "hacking",
+        "pentest"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "HKUDS/Vibe-Trading",
+      "d": "\"Vibe-Trading: Your Personal Trading Agent\"",
+      "s": 44278,
+      "gain": 3252,
+      "ratio": 7.3,
+      "l": "Python",
+      "t": [
+        "backtesting",
+        "multi-agent",
+        "quantitative-finance",
+        "trading",
+        "ai-agent",
+        "algorithmic-trading",
+        "fintech",
+        "llm"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "google-research/harness2",
+      "d": "",
+      "s": 33753,
+      "gain": 2929,
+      "ratio": 8.7,
+      "l": "Python",
+      "t": [],
+      "gsrc": "delta"
+    },
+    {
+      "n": "MengTo/Skills",
+      "d": "Agent skills for designers and builders using Codex, Claude, Cursor, and other AI coding agents. At DesignCode, I teach courses on using AI tools to build apps and games.",
+      "s": 14352,
+      "gain": 2725,
+      "ratio": 19.0,
+      "l": "HTML",
+      "t": [],
+      "gsrc": "delta"
+    },
+    {
+      "n": "google-gemini/demolab",
+      "d": "Skills, prompts, and scripts used to build and reproduce Gemini model demos",
+      "s": 11252,
+      "gain": 3114,
+      "ratio": 27.7,
+      "l": "JavaScript",
+      "t": [],
+      "gsrc": "delta"
+    },
+    {
+      "n": "ruvnet/RuView",
+      "d": "π RuView turns commodity WiFi signals into real-time spatial intelligence, vital sign monitoring, and presence detection — all without a single pixel of video.",
+      "s": 110583,
+      "gain": 2724,
+      "ratio": 2.5,
+      "l": "Rust",
+      "t": [
+        "wifi",
+        "esp32",
+        "monitoring",
+        "rf",
+        "wifi-security",
+        "self-learning",
+        "firmware",
+        "pose-estimation"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "Ikaleio/dubias",
+      "d": "Model fingerprint detection with a shared Web and Bun CLI reference bank",
+      "s": 8057,
+      "gain": 2842,
+      "ratio": 35.3,
+      "l": "TypeScript",
+      "t": [],
+      "gsrc": "page"
+    },
+    {
+      "n": "NVIDIA/garak",
+      "d": "the LLM vulnerability scanner",
+      "s": 13480,
+      "gain": 2811,
+      "ratio": 20.9,
+      "l": "Python",
+      "t": [
+        "ai",
+        "llm-evaluation",
+        "llm-security",
+        "security-scanners",
+        "vulnerability-assessment"
+      ],
+      "gsrc": "page"
+    },
+    {
+      "n": "hacksider/Deep-Live-Cam",
+      "d": "real time face swap and one-click video deepfake with only a single image",
+      "s": 102636,
+      "gain": 2874,
+      "ratio": 2.8,
+      "l": "Python",
+      "t": [
+        "ai-face",
+        "deepfake",
+        "video-deepfake",
+        "deepfake-webcam",
+        "fake-webcam",
+        "realtime-deepfake",
+        "realtime-face-changer",
+        "faceswap"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "Thysrael/Horizon",
+      "d": "📡 Your own AI-powered news radar. Generates daily briefings in English & Chinese. | 用 AI 构建你专属的新闻雷达",
+      "s": 20929,
+      "gain": 4841,
+      "ratio": 23.1,
+      "l": "Python",
+      "t": [
+        "aggregator",
+        "news",
+        "llm",
+        "python",
+        "mcp",
+        "openclaw",
+        "feishu-bot",
+        "webhook"
+      ],
+      "gsrc": "delta"
+    },
+    {
+      "n": "alibaba/open-code-review",
+      "d": "Secure, fast, efficient, battle-tested at Alibaba's scale. Hybrid architecture code review tool: deterministic pipelines + LLM Agent, precise line-level comments, built-in multi-language ruleset (NPE, thread-safety, XSS, SQL injection), Ope",
+      "s": 62133,
+      "gain": 2432,
+      "ratio": 3.9,
+      "l": "Go",
+      "t": [
+        "agent",
+        "code-review",
+        "code-review-assistant",
+        "harness",
+        "repository-level-context",
+        "agent-skills"
+      ],
+      "gsrc": "delta"
+    }
+  ]
+}
